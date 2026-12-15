@@ -37,9 +37,14 @@ handhelds and the desktop.
   MIXER, SONG, SETUP).
 - aarch64 binary needs at most GLIBC 2.27 and links dynamically to
   `libSDL2-2.0.so.0`.
+- **Handheld test passed** on an Anbernic RG34XX with Knulli (Batocera.linux 42,
+  Linux 4.9.170 aarch64): PortMaster install, fullscreen launcher, ALSA 48 kHz
+  audio, RG34XX controller detection, screen capture, 157-frame UI tour, ~44.7 MB
+  RSS. See the table in the README.
 
 ## Known limitations
 
-- Not yet run on handheld hardware; USB MIDI gadget untested on hardware.
+- USB MIDI gadget untested on hardware; interactive physical buttons not tried
+  on the console (the tour injects events). Other handhelds untested.
 - The Replicant Recompiled Card TRS MIDI (UART8) is not wired to the app yet.
 - Replicant Analog Card (Cyclone V) support is a documented plan, not code.

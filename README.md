@@ -214,17 +214,40 @@ usable signals and the integration plan for both cards:
 - Native render speed on the development host (Intel i7-1370P, single thread):
   **about 50-58x realtime** (about 0.14-0.16 s CPU for 8 s of audio).
 - The aarch64 build compiles cleanly with clang + lld against the bullseye
-  sysroot. It has **not been run on a handheld yet** (no qemu user-mode on the
-  build machine), and the USB MIDI gadget path has **not been tested on
-  hardware**.
+  sysroot and runs on real handheld hardware (see below). The USB MIDI gadget
+  path has **not been tested on hardware**.
 - The SDL2 UI was exercised end to end by the scripted `--tour` run (157
   frames, ACID / DRUMS / MIXER / SONG / SETUP pages), which produced the
   screenshots and GIF in `assets/`.
 
+### Handheld test: Anbernic RG34XX (Knulli)
+
+Tested on 2026-12-15 on an Anbernic RG34XX running Knulli (Batocera.linux 42,
+Linux 4.9.170 aarch64, 973 MB RAM), IP `10.42.0.32`, with the
+`ReplicantX0X-0.0.1-aarch64.zip` release asset (SHA-256
+`e8f4eabb490090eb0bbfb068ff2a333d006f99923738599380e483e57dbb8567`)
+installed into `/userdata/roms/ports/`.
+
+| Check | Result |
+|---|---|
+| Install via scp + unzip into `/userdata/roms/ports/` (PortMaster layout) | **OK** — `ReplicantX0X.sh` + `replicantx0x/` with executable bits |
+| `./ReplicantX0X.sh` (fullscreen, launched from shell) | **OK** — stayed up for the whole run, no crash |
+| Audio output | **OK** — `audio: 48000 Hz, 256 frames (alsa)` |
+| Controller detection | **OK** — `input: raw joystick 'Anbernic RG34XX Controller' (15 buttons)` |
+| Screen capture (`knulli-screenshot`) | **OK** — 720×480, ACID 1 page and demo pattern drawn correctly |
+| Scripted UI tour (`--tour`, 157 frames, `SDL_VIDEODRIVER=mali`) | **OK** — rc=0, all pages rendered |
+| Memory / CPU while running | **OK** — ~44.7 MB RSS, ~0.55 core of one CPU over 5 s |
+| SDL video driver on this firmware | `mali` is the only available driver (kmsdrm, wayland, x11, offscreen and dummy are not built in); SDL picks it automatically |
+| Audio when launched over SSH | Needs `XDG_RUNTIME_DIR=/var/run` in the environment (Knulli exports it to EmulationStation); without it ALSA returns `Host is down`. Same for other ports on this console |
+| USB MIDI gadget (`usb_midi_gadget.sh`) | **Not tested on hardware** |
+| Interactive physical buttons | **Not tested** — the tour injects button events; the pad was only checked as detected by SDL |
+
+After the tests the port was left installed in `/userdata/roms/ports/` and EmulationStation was restarted so the Ports menu lists it.
+
 ## Status and known limitations
 
-- Version **0.0.1**. Verified on the desktop build only; handheld hardware is
-  untested (see above).
+- Version **0.0.1**. Verified on the desktop build and on an Anbernic RG34XX
+  with Knulli (see the handheld test table above); other handhelds are untested.
 - The drum PCM ROMs are generated deterministically at start-up (no sample
   files); the 6-bit quantization is intentional.
 - The MIDI backend reads `/dev/snd/midiC*D*` only; the Recompiled Card's TRS
