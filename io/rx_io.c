@@ -387,7 +387,9 @@ int rx_io_export_midi(const rx_project* src, const char* path)
         write_track(f, NULL, "ReplicantX0X", tempo, (int)sizeof(tempo));
         write_track(f, &acid[0], "ACID 1", NULL, 0);
         write_track(f, &acid[1], "ACID 2", NULL, 0);
-        write_track(f, &drums, "DRUMS 909", NULL, 0);
+        char drum_name[16];
+        snprintf(drum_name, sizeof(drum_name), "DRUMS %s", rx_drums_kit_name(prj.drum_kit));
+        write_track(f, &drums, drum_name, NULL, 0);
         ok = ferror(f) == 0;
         fclose(f);
     } else {

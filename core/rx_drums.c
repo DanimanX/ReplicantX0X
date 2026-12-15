@@ -1,6 +1,6 @@
 /*
  * ReplicantX0X - portable DSP core
- * rx_drums.c : TR-909 kit (port of Replicant909 voices)
+ * rx_drums.c : drum kits: TR-909 (port of Replicant909 voices) + TR-707 / TR-808
  *
  * Copyright (c) 2026 Daniel Rojas Grasset (DanimanX) - MIT License
  */
@@ -9,6 +9,72 @@
 const char* const rx_drum_short_names[RX_DRUM_VOICES] = {
     "BD", "SD", "LT", "MT", "HT", "RS", "CP", "CH", "OH", "CC", "RC"
 };
+
+static const char* const rx_kit_names[RX_KIT_COUNT] = { "909", "707", "808" };
+
+static const char* const rx_voice_short_808[RX_DRUM_VOICES] = {
+    "BD", "SD", "LT", "MT", "HT", "CL", "CP", "CH", "OH", "CC", "RC"
+};
+
+static const char* const rx_voice_full_909[RX_DRUM_VOICES] = {
+    "BASS DRUM", "SNARE DRUM", "LOW TOM", "MID TOM", "HI TOM", "RIM SHOT",
+    "HAND CLAP", "CLOSED HAT", "OPEN HAT", "CRASH", "RIDE"
+};
+
+static const char* const rx_voice_full_808[RX_DRUM_VOICES] = {
+    "BASS DRUM", "SNARE DRUM", "LOW TOM", "MID TOM", "HI TOM", "RIM/CLAVE",
+    "HAND CLAP", "CLOSED HAT", "OPEN HAT", "CRASH", "RIDE"
+};
+
+const char* rx_drums_kit_name(int kit)
+{
+    return rx_kit_names[rx_clampi(kit, 0, RX_KIT_COUNT - 1)];
+}
+
+const char* rx_drums_voice_name(int kit, int voice)
+{
+    if (voice < 0 || voice >= RX_DRUM_VOICES)
+        return "?";
+    return kit == RX_KIT_808 ? rx_voice_full_808[voice] : rx_voice_full_909[voice];
+}
+
+const char* rx_drums_voice_short(int kit, int voice)
+{
+    if (voice < 0 || voice >= RX_DRUM_VOICES)
+        return "??";
+    return kit == RX_KIT_808 ? rx_voice_short_808[voice] : rx_drum_short_names[voice];
+}
+
+int rx_drums_param_used(int kit, int voice, int p)
+{
+    if (p < 0 || p >= RX_DP_COUNT)
+        return 0;
+    if (p >= RX_DP_LEVEL)
+        return 1;
+    if (kit == RX_KIT_909) {
+        switch (voice) {
+        case RX_BD: return p == RX_DP_TUNE || p == RX_DP_DECAY || p == RX_DP_ATTACK;
+        case RX_SD: return 1;
+        case RX_CP: return p == RX_DP_DECAY || p == RX_DP_TONE;
+        default:    return p == RX_DP_TUNE || p == RX_DP_DECAY;
+        }
+    }
+    if (kit == RX_KIT_707) {
+        switch (voice) {
+        case RX_BD: return p == RX_DP_TUNE || p == RX_DP_DECAY || p == RX_DP_ATTACK;
+        case RX_SD: return 1;
+        case RX_LT: case RX_MT: case RX_HT: return p == RX_DP_TUNE || p == RX_DP_DECAY || p == RX_DP_TONE;
+        case RX_CP: return p == RX_DP_DECAY || p == RX_DP_TONE;
+        default:    return p == RX_DP_TUNE || p == RX_DP_DECAY;
+        }
+    }
+    switch (voice) {
+    case RX_BD: return p == RX_DP_TUNE || p == RX_DP_DECAY || p == RX_DP_ATTACK;
+    case RX_SD: return 1;
+    case RX_CP: return p == RX_DP_DECAY || p == RX_DP_TONE;
+    default:    return p == RX_DP_TUNE || p == RX_DP_DECAY;
+    }
+}
 
 /* ================================================================ ROM */
 static int8_t rom_ch[RX_ROM_CH_LEN];
@@ -137,6 +203,7 @@ void rx_drums_init(rx_drum_kit* kit, float sample_rate)
     rx_math_init();
     rx_drums_build_rom();
 
+    kit->kit = RX_KIT_909;
     kit->sr = sample_rate < 8000.0f ? 8000.0f : sample_rate;
     for (i = 0; i < RX_DRUM_VOICES; ++i) {
         rx_drum_voice* v = &kit->v[i];
@@ -163,6 +230,12 @@ void rx_drums_reset(rx_drum_kit* kit)
     }
 }
 
+void rx_drums_set_kit(rx_drum_kit* kit, int kit_id)
+{
+    kit->kit = rx_clampi(kit_id, 0, RX_KIT_COUNT - 1);
+    rx_drums_reset(kit);
+}
+
 void rx_drums_apply_params(rx_drum_kit* kit, const uint8_t params[RX_DRUM_VOICES][RX_DP_COUNT])
 {
     int i;
@@ -181,10 +254,199 @@ static float rate_coeff(float rate, float sr)
     return expf(-rate / sr);
 }
 
+static int trigger_707(rx_drum_kit* kit, rx_drum_voice* v, int voice, float velocity, float accent)
+{
+    const float sr = v->sr;
+    float tr, ds;
+    switch (voice) {
+    case RX_BD:
+        tr = exp2f((v->tune - 0.5f) * 1.2f);
+        v->k1 = 62.0f * tr;
+        v->k2 = 190.0f * tr * (1.0f + 0.3f * accent);
+        v->k3 = 0.0f;
+        v->c1 = rate_coeff(150.0f, sr);
+        v->c2 = rate_coeff(22.0f, sr);
+        ds = 0.09f + v->decay * 0.55f;
+        v->c3 = rate_coeff(1.0f / ds, sr);
+        v->c4 = rate_coeff(320.0f, sr);
+        v->c5 = rate_coeff(460.0f, sr);
+        rx_svf_set(&v->svf, 3200.0f * tr, 1.6f, sr);
+        v->f1 = (0.08f + v->attack * 1.1f) * (1.0f + 0.4f * accent);
+        v->gain = velocity * (1.0f + accent * 0.4f) * v->level * 1.35f;
+        return 1;
+    case RX_SD:
+        tr = exp2f((v->tune - 0.5f) * 1.4f);
+        v->f1 = 215.0f * tr / sr;
+        v->f2 = 335.0f * tr / sr;
+        v->c1 = rate_coeff(90.0f, sr);
+        v->c2 = rate_coeff(28.0f / (0.45f + v->decay), sr);
+        ds = 0.22f + v->attack * 0.85f;
+        v->c3 = rate_coeff(26.0f / ds, sr);
+        v->c4 = rate_coeff(11.0f / ds, sr);
+        rx_svf_set(&v->svf, 2400.0f + v->tone * 3200.0f, 1.6f, sr);
+        v->k1 = 1.05f - v->tone * 0.30f;
+        v->k2 = (0.55f + v->attack * 1.1f) * (0.7f + v->tone * 0.6f);
+        v->gain = velocity * (1.0f + accent * 0.5f) * v->level * 1.25f;
+        return 1;
+    case RX_LT:
+    case RX_MT:
+    case RX_HT: {
+        const float nominal = voice == RX_LT ? 108.0f : (voice == RX_MT ? 152.0f : 205.0f);
+        tr = exp2f((v->tune - 0.5f) * 1.4f);
+        v->f1 = nominal * tr / sr;
+        v->k1 = 0.55f + 0.25f * accent;
+        v->c1 = rate_coeff(34.0f, sr);
+        ds = 0.10f + v->decay * 0.70f;
+        v->c2 = rate_coeff(6.0f / ds, sr);
+        v->c3 = rate_coeff(230.0f, sr);
+        v->gain = velocity * (1.0f + accent * 0.45f) * v->level * 1.25f;
+        return 1;
+    }
+    case RX_RS: /* rim / cowbell-ish */
+        tr = exp2f((v->tune - 0.5f) * 1.0f);
+        v->f1 = 540.0f * tr / sr;
+        v->f2 = 800.0f * tr / sr;
+        v->f3 = 1240.0f * tr / sr;
+        v->c1 = rate_coeff(70.0f / (0.35f + v->decay), sr);
+        v->gain = velocity * (1.0f + accent * 0.5f) * v->level * 1.6f;
+        return 1;
+    case RX_CP:
+        ds = 0.18f + v->decay * 1.4f;
+        v->k1 = 0.007f * sr;
+        v->k2 = 0.0f;
+        v->c1 = expf(-4.5f / v->k1);
+        v->c2 = rate_coeff(9.0f / ds, sr);
+        rx_svf_set(&v->svf, 1500.0f * exp2f((v->tone - 0.5f) * 1.0f), 1.8f, sr);
+        v->gain = velocity * (1.0f + accent * 0.45f) * v->level * 2.0f;
+        return 1;
+    case RX_CH:
+    case RX_OH:
+    case RX_CC:
+    case RX_RC: {
+        float rate, ffreq;
+        if (voice == RX_CH)
+            kit->v[RX_OH].choking = kit->v[RX_OH].active;
+        if (voice == RX_CC || voice == RX_RC)
+            tr = exp2f((v->tune - 0.5f) * 1.4f);
+        else
+            tr = exp2f((v->tune - 0.5f) * 0.35f);
+        v->playhead = 0.0f;
+        v->pstep = ((float)RX_ROM_RATE / sr) * tr;
+        v->choking = 0;
+        v->choke_gain = 1.0f;
+        ds = 0.16f + v->decay * 1.5f;
+        rate = voice == RX_CH ? 32.0f / ds : voice == RX_OH ? 6.5f / ds
+             : voice == RX_CC ? 1.8f / ds : 1.5f / ds;
+        v->c1 = rate_coeff(rate, sr);
+        ffreq = voice == RX_RC ? 5600.0f : voice == RX_CC ? 5200.0f : 7200.0f;
+        rx_svf_set(&v->svf, ffreq * tr, 1.4f, sr);
+        v->gain = velocity * (1.0f + accent * 0.45f) * v->level * 1.45f;
+        return 1;
+    }
+    default:
+        return 0;
+    }
+}
+
+static int trigger_808(rx_drum_kit* kit, rx_drum_voice* v, int voice, float velocity, float accent)
+{
+    const float sr = v->sr;
+    float tr, ds;
+    switch (voice) {
+    case RX_BD:
+        tr = exp2f((v->tune - 0.5f) * 1.2f);
+        v->k1 = 48.0f * tr;
+        v->k2 = 140.0f * tr * (1.0f + 0.25f * accent);
+        v->k3 = 0.0f;
+        v->c1 = rate_coeff(90.0f, sr);
+        v->c2 = rate_coeff(30.0f, sr);
+        ds = 0.35f + v->decay * 1.9f;
+        v->c3 = rate_coeff(2.0f / ds, sr);
+        v->c4 = rate_coeff(260.0f, sr);
+        v->c5 = rate_coeff(380.0f, sr);
+        rx_svf_set(&v->svf, 2400.0f * tr, 1.5f, sr);
+        v->f1 = (0.06f + v->attack * 0.9f) * (1.0f + 0.35f * accent);
+        v->gain = velocity * (1.0f + accent * 0.35f) * v->level * 1.4f;
+        return 1;
+    case RX_SD:
+        tr = exp2f((v->tune - 0.5f) * 1.4f);
+        v->f1 = 175.0f * tr / sr;
+        v->f2 = 290.0f * tr / sr;
+        v->c1 = rate_coeff(75.0f, sr);
+        v->c2 = rate_coeff(24.0f / (0.40f + v->decay), sr);
+        ds = 0.18f + v->attack * 0.75f;
+        v->c3 = rate_coeff(20.0f / ds, sr);
+        v->c4 = rate_coeff(8.0f / ds, sr);
+        rx_svf_set(&v->svf, 1800.0f + v->tone * 2600.0f, 1.5f, sr);
+        v->k1 = 1.05f - v->tone * 0.30f;
+        v->k2 = (0.45f + v->attack * 0.9f) * (0.7f + v->tone * 0.6f);
+        v->gain = velocity * (1.0f + accent * 0.5f) * v->level * 1.25f;
+        return 1;
+    case RX_LT:
+    case RX_MT:
+    case RX_HT: {
+        const float nominal = voice == RX_LT ? 80.0f : (voice == RX_MT ? 118.0f : 165.0f);
+        tr = exp2f((v->tune - 0.5f) * 1.4f);
+        v->f1 = nominal * tr / sr;
+        v->k1 = 0.75f + 0.30f * accent;
+        v->c1 = rate_coeff(26.0f, sr);
+        ds = 0.25f + v->decay * 1.30f;
+        v->c2 = rate_coeff(5.0f / ds, sr);
+        v->c3 = rate_coeff(150.0f, sr);
+        v->gain = velocity * (1.0f + accent * 0.45f) * v->level * 1.35f;
+        return 1;
+    }
+    case RX_RS: /* 808 rimshot / clave */
+        tr = exp2f((v->tune - 0.5f) * 1.0f);
+        v->f1 = 480.0f * tr / sr;
+        v->f2 = 720.0f * tr / sr;
+        v->f3 = 1650.0f * tr / sr;
+        v->c1 = rate_coeff(55.0f / (0.4f + v->decay), sr);
+        v->gain = velocity * (1.0f + accent * 0.5f) * v->level * 1.9f;
+        return 1;
+    case RX_CP:
+        ds = 0.30f + v->decay * 2.2f;
+        v->k1 = 0.011f * sr;
+        v->k2 = 0.0f;
+        v->c1 = expf(-4.5f / v->k1);
+        v->c2 = rate_coeff(5.5f / ds, sr);
+        rx_svf_set(&v->svf, 1250.0f * exp2f((v->tone - 0.5f) * 1.0f), 1.8f, sr);
+        v->gain = velocity * (1.0f + accent * 0.45f) * v->level * 2.2f;
+        return 1;
+    case RX_CH:
+    case RX_OH:
+    case RX_CC:
+    case RX_RC: {
+        float rate, ffreq;
+        if (voice == RX_CH)
+            kit->v[RX_OH].choking = kit->v[RX_OH].active;
+        if (voice == RX_CC || voice == RX_RC)
+            tr = exp2f((v->tune - 0.5f) * 1.4f);
+        else
+            tr = exp2f((v->tune - 0.5f) * 0.35f);
+        v->playhead = 0.0f;
+        v->pstep = ((float)RX_ROM_RATE / sr) * tr;
+        v->choking = 0;
+        v->choke_gain = 1.0f;
+        ds = 0.18f + v->decay * 1.6f;
+        rate = voice == RX_CH ? 30.0f / ds : voice == RX_OH ? 3.2f / ds
+             : voice == RX_CC ? 1.2f / ds : 1.0f / ds;
+        v->c1 = rate_coeff(rate, sr);
+        ffreq = voice == RX_RC ? 5000.0f : voice == RX_CC ? 4500.0f : 6200.0f;
+        rx_svf_set(&v->svf, ffreq * tr, 1.4f, sr);
+        v->gain = velocity * (1.0f + accent * 0.45f) * v->level * 1.5f;
+        return 1;
+    }
+    default:
+        return 0;
+    }
+}
+
 void rx_drums_trigger(rx_drum_kit* kit, int voice, float velocity, float accent)
 {
     rx_drum_voice* v;
     float sr, tr, ds;
+    const int kid = kit->kit;
 
     if (voice < 0 || voice >= RX_DRUM_VOICES)
         return;
@@ -194,12 +456,18 @@ void rx_drums_trigger(rx_drum_kit* kit, int voice, float velocity, float accent)
     velocity = rx_clampf(velocity, 0.05f, 1.0f);
     accent = rx_clampf(accent, 0.0f, 1.0f);
 
+    v->kit = kid;
     v->accent = accent;
     v->t = 0.0f;
     v->ph1 = v->ph2 = v->ph3 = 0.0f;
     v->e1 = v->e2 = v->e3 = v->e4 = v->e5 = 1.0f;
     rx_svf_reset(&v->svf);
     v->active = 1;
+
+    if (kid == RX_KIT_707 && trigger_707(kit, v, voice, velocity, accent))
+        return;
+    if (kid == RX_KIT_808 && trigger_808(kit, v, voice, velocity, accent))
+        return;
 
     switch (voice) {
     case RX_BD:

@@ -48,6 +48,14 @@ enum {
     RX_BD = 0, RX_SD, RX_LT, RX_MT, RX_HT, RX_RS, RX_CP, RX_CH, RX_OH, RX_CC, RX_RC
 };
 
+/* Selectable drum kits (stored in rx_project.drum_kit) */
+enum {
+    RX_KIT_909 = 0,
+    RX_KIT_707,
+    RX_KIT_808,
+    RX_KIT_COUNT
+};
+
 /* ---------------------------------------------------------------- acid */
 enum {
     RX_STEP_GATE   = 1 << 0,
@@ -130,7 +138,8 @@ enum {
 typedef struct {
     char    magic[4];
     uint8_t version;
-    uint8_t reserved0[3];
+    uint8_t drum_kit;         /* RX_KIT_* */
+    uint8_t reserved0[2];
     char    name[RX_NAME_LEN];
 
     /* transport / master */
@@ -168,7 +177,7 @@ typedef struct {
 void rx_project_init(rx_project* p);
 
 /* Fill the project with the factory demo content (acid lines from
- * Replicant303 + 909 grooves + a demo song). */
+ * Replicant303 + 909 grooves + a demo song; drum_kit = RX_KIT_909). */
 void rx_project_load_demo(rx_project* p);
 
 /* Validate / clamp everything after loading from an untrusted source.

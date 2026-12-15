@@ -13,7 +13,7 @@ the hardware actually exposes and what is still missing.
 - The project is a plain `uint8_t` struct (4,358 bytes) with no padding and no
   endianness dependence: it can be mapped 1:1 into a block RAM or copied with
   `memcpy`.
-- The engine state is a plain struct (19,696 bytes) that can live in SDRAM.
+- The engine state is a plain struct (19,752 bytes) that can live in SDRAM.
 - The four 6-bit drum ROMs are generated deterministically at boot and can be
   exported for block RAM initialisation:
 

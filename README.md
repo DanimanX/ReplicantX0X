@@ -9,17 +9,18 @@
 
 **Follow [@DanimanX](https://x.com/DanimanX) on X** for news, demos and new releases. Bug reports and ideas are welcome in [GitHub Issues](https://github.com/DanimanX/ReplicantX0X/issues).
 
-**ReplicantX0X** is a portable acid + 909 groovebox and mini DAW for Linux handhelds
+**ReplicantX0X** is a portable acid + 909/707/808 groovebox and mini DAW for Linux handhelds
 (RK3566 / H700: RG353x, RG503, RGB30, RG34XX, RG35XX with ArkOS, ROCKNIX, muOS,
 Knulli, AmberELEC, JELOS...) and the desktop. It combines the **TB-303-style acid
 voice of [Replicant303](https://github.com/DanimanX/Replicant303)** and the
 **TR-909-style kit of [Replicant909](https://github.com/DanimanX/Replicant909)**
-in one C99 DSP core with no heap allocation, a x0x step sequencer, song mode,
-USB MIDI in/out/clock and WAV / MIDI export.
+— with selectable TR-707 and TR-808 kits — in one C99 DSP core with no heap
+allocation, a x0x step sequencer, song mode, USB MIDI in/out/clock and WAV /
+MIDI export.
 
-The portable DSP core is about 2,900 lines of C99, plus the SDL2 front-end and
-tools (about 6,750 lines in total), with no dynamic allocation in the engine
-after boot: project 4,358 bytes, engine state 19,696 bytes. It is written to
+The portable DSP core is about 3,270 lines of C99, plus the SDL2 front-end and
+tools (about 7,500 lines in total), with no dynamic allocation in the engine
+after boot: project 4,358 bytes, engine state 19,752 bytes. It is written to
 stay light on a 1 GB handheld and to be the reference implementation for a
 later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK3566 port.
 
@@ -32,10 +33,12 @@ later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK35
   and a 5-model distortion unit (RAT, TUBE, HARD, FUZZ, FOLD) with drive, tone
   and dry/wet mix. Per voice: tune, cutoff, resonance, env mod, decay, accent,
   level, pan and delay send.
-- **11-voice TR-909 kit** (port of the Replicant909 voices): BD, SD, LT, MT,
-  HT, RS, CP analog models plus 6-bit PCM-generated CH, OH, CC and RC ROMs at
-  32 kHz, with open-hat choke, flam and total accent. Per voice: tune, decay,
-  tone, attack, level, pan and delay send.
+- **11-voice drum kit, 3 selectable flavours**: TR-909 (port of the Replicant909
+  voices), TR-707 and TR-808. Shared voice layout BD, SD, LT, MT, HT, RS, CP
+  analog models plus 6-bit PCM-generated CH, OH, CC and RC ROMs at 32 kHz, with
+  open-hat choke, flam and total accent. Per voice: tune, decay, tone, attack,
+  level, pan and delay send. The kit is a per-project setting (default 909) and
+  can be switched on the DRUMS page with **SELECT + L1/R1**.
 - **x0x sequencer**: 16 steps per pattern, 16 patterns per track, gate / accent
   / slide, pattern length 1..16, transpose, swing, realtime randomizer, copy /
   paste / clear with undo, 64-row song mode with repeats (1..16) and loop.
@@ -135,7 +138,7 @@ Run it:
 Headless tools built alongside:
 
 ```sh
-./build/rx_test                          # 31 core self-tests (parser, DSP, sequencer, MIDI, project, export)
+./build/rx_test                          # 78 core self-tests (parser, DSP, drum kits, sequencer, MIDI, project, export)
 ./build/rx_render -o demo.wav -m demo.mid    # render the factory demo song (19 bars, 37 s at 130 BPM)
 ./build/rx_render -p song.rx0x -o song.wav   # render a saved project
 ./build/rx_romdump outdir                # export the 4 six-bit drum ROMs as .hex and Quartus .mif
@@ -164,7 +167,7 @@ The resulting binary needs at most `GLIBC_2.27` and links dynamically to
   (read/write) and rescanned once per second, so hot-plug works.
 - **Routing FOLLOW PAGE** (default): any channel plays the track on screen.
   **BY CHANNEL**: ACID 1 = ch 1, ACID 2 = ch 2, DRUMS = ch 10 (all configurable
-  in SETUP). Drums use the GM / TR-909 note map (36 BD, 38 SD, 41 LT, 42 CH...).
+  in SETUP). Drums use the GM / TR-909 note map (36 BD, 38 SD, 41 LT, 42 CH...) for all three kits.
 - **Recording**: arm with SELECT + A. While playing, incoming notes are
   quantized into the nearest step; while stopped, each note is written to the
   cursor step and the cursor advances. Velocity >= 100 sets accent.
@@ -193,7 +196,7 @@ the selected slot and the confirm-button orientation.
 ```
 core/       portable C99 DSP core, no OS calls, no heap:
               rx_acid.*     TB-303 voice (VCO, diode ladder VCF, envelopes, distortion)
-              rx_drums.*    TR-909 kit + 6-bit drum ROM generator
+              rx_drums.*    TR-909/707/808 kits + 6-bit drum ROM generator
               rx_engine.*   sequencer, song mode, mixer, delay, limiter, MIDI handling
               rx_midi.*     streaming MIDI parser (running status, sysex, realtime)
               rx_project.*  project format, defaults, factory demo, validation
@@ -233,8 +236,9 @@ usable signals and the integration plan for both cards:
 
 ## Verification
 
-- `rx_test`: **31 checks pass** on the native build (MIDI parser, demo render
-  with no NaN/Inf and limiter <= 0 dBFS, every drum voice, acid note on/off,
+- `rx_test`: **78 checks pass** on the native build (MIDI parser, demo render
+  with no NaN/Inf and limiter <= 0 dBFS, every drum voice of the 909, 707 and
+  808 kits plus live kit switching and kit persistence, acid note on/off,
   external clock and tempo detection, MIDI out clock/start, live record,
   project save/load/roundtrip, SMF export).
 - Native render speed on the development host (Intel i7-1370P, single thread):
@@ -284,7 +288,7 @@ After the tests the port was left installed in `/userdata/roms/ports/` and Emula
 ## Credits
 
 - Acid voice and sequencer behaviour ported from **Replicant303** (MIT).
-- Drum kit ported from **Replicant909** (MIT).
+- Drum kit ported from **Replicant909** (MIT); TR-707 and TR-808 models added in the same voice engine.
 - Bitmap font rasterised from **Terminus Font** (SIL Open Font License 1.1).
 
 ## Contact

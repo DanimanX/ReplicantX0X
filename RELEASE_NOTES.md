@@ -8,9 +8,10 @@ handhelds and the desktop.
 - **2 x TB-303 acid voices** ported from Replicant303: PolyBLEP saw/square VCO,
   4-pole diode ladder VCF, 303 accent + slide envelopes, 5 distortion models
   (RAT, TUBE, HARD, FUZZ, FOLD), full per-voice control.
-- **11-voice TR-909 kit** ported from Replicant909: BD, SD, LT, MT, HT, RS, CP
-  analog models + deterministic 6-bit PCM CH/OH/CC/RC ROMs at 32 kHz, open-hat
-  choke, flam, total accent.
+- **11-voice drum kits, selectable per project**: TR-909 (ported from
+  Replicant909), TR-707 and TR-808. BD, SD, LT, MT, HT, RS, CP analog models +
+  deterministic 6-bit PCM CH/OH/CC/RC ROMs at 32 kHz, open-hat choke, flam,
+  total accent. Switch with SELECT + L1/R1 on the DRUMS page; default is 909.
 - **x0x sequencer and song mode**: 16 steps, 16 patterns per track, gate /
   accent / slide, swing, length, transpose, randomizer, clipboard + undo,
   64-row song with repeats and loop.
@@ -31,7 +32,7 @@ handhelds and the desktop.
 
 ## Verification
 
-- `rx_test`: 31/31 checks pass on the native build.
+- `rx_test`: 78/78 checks pass on the native build (includes the 707 and 808 kits).
 - Demo render at 130 BPM: 19 bars, 37 s, no NaN/Inf, master limiter <= 0 dBFS.
 - Scripted UI tour exercised every page (ACID notes/sound, DRUMS grid/sound,
   MIXER, SONG, SETUP).

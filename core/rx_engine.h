@@ -1,6 +1,6 @@
 /*
  * ReplicantX0X - portable DSP core
- * rx_engine.h : the complete groovebox: 2 x acid voices + 909 kit,
+ * rx_engine.h : the complete groovebox: 2 x acid voices + 909/707/808 kits,
  * x0x sequencer (pattern + song mode, swing, flam, slide/accent),
  * ping-pong delay, master limiter, MIDI in/out/clock.
  *
@@ -56,6 +56,7 @@ typedef struct {
     /* parameter caches (detect edits from UI / CC) */
     rx_acid_patch acid_cache[RX_ACID_TRACKS];
     uint8_t       drum_cache[RX_DRUM_VOICES][RX_DP_COUNT];
+    int           drum_kit_cache;
     int           params_valid;
 
     /* mixer state */

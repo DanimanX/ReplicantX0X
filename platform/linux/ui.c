@@ -36,10 +36,6 @@ static const char* const page_name[PAGE_COUNT] = { "SONG", "ACID 1", "ACID 2", "
 static const char* const note_names[12] = { "C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-" };
 static const char* const dist_names[RX_DIST_COUNT] = { "OFF", "RAT", "TUBE", "HARD", "FUZZ", "FOLD" };
 static const char* const dly_names[RX_DLY_COUNT] = { "1/16", "1/8T", "1/8", "3/16", "1/4" };
-static const char* const drum_full[RX_DRUM_VOICES] = {
-    "BASS DRUM", "SNARE DRUM", "LOW TOM", "MID TOM", "HI TOM", "RIM SHOT",
-    "HAND CLAP", "CLOSED HAT", "OPEN HAT", "CRASH", "RIDE"
-};
 
 static int last_note[RX_ACID_TRACKS] = { 36, 48 };
 
@@ -137,21 +133,15 @@ static void acid_value_str(int idx, uint8_t v, char* out, size_t n)
 static const char* const drum_param_names[RX_DP_COUNT] = { "TUNE", "DECAY", "TONE", "ATTACK", "LEVEL", "PAN", "DELAY" };
 
 /* which params actually do something on each voice */
-static int drum_param_used(int voice, int p)
+static int drum_param_used(app_t* a, int voice, int p)
 {
-    if (p >= RX_DP_LEVEL) return 1;
-    switch (voice) {
-    case RX_BD: return p == RX_DP_TUNE || p == RX_DP_DECAY || p == RX_DP_ATTACK;
-    case RX_SD: return 1;
-    case RX_CP: return p == RX_DP_DECAY || p == RX_DP_TONE;
-    default:    return p == RX_DP_TUNE || p == RX_DP_DECAY;
-    }
+    return rx_drums_param_used(a->prj->drum_kit, voice, p);
 }
 
-static const char* drum_param_label(int voice, int p)
+static const char* drum_param_label(int kit, int voice, int p)
 {
     if (voice == RX_SD && p == RX_DP_ATTACK) return "SNAPPY";
-    if (voice == RX_CP && p == RX_DP_DECAY) return "REVERB";
+    if (voice == RX_CP && p == RX_DP_DECAY) return kit == RX_KIT_909 ? "REVERB" : "DECAY";
     return drum_param_names[p];
 }
 
@@ -727,6 +717,10 @@ void ui_update(app_t* a, input_state* in)
             rx_acid_pattern* p = cur_acid(a, t);
             adj_u8(&p->transpose, in->pressed[BTN_RIGHT] ? 1 : -1, 0, 48);
             ui_toast(a, "TRANSPOSE %+d", (int)p->transpose - 24);
+        } else if ((in->pressed[BTN_L1] || in->pressed[BTN_R1]) && a->page == PAGE_DRUMS) {
+            const int d = in->pressed[BTN_R1] ? 1 : RX_KIT_COUNT - 1;
+            a->prj->drum_kit = (uint8_t)((a->prj->drum_kit + d) % RX_KIT_COUNT);
+            ui_toast(a, "DRUM KIT %s", rx_drums_kit_name(a->prj->drum_kit));
         } else if (in->pressed[BTN_X]) {
             if (a->page == PAGE_ACID1 || a->page == PAGE_ACID2) { a->clip_acid = *cur_acid(a, t); a->clip_type = 1; ui_toast(a, "PATTERN COPIED"); }
             else if (a->page == PAGE_DRUMS) { a->clip_drum = *cur_drum(a); a->clip_type = 2; ui_toast(a, "PATTERN COPIED"); }
@@ -1060,6 +1054,8 @@ static void draw_drums(app_t* a)
     gfx_text(8, 58, FONT_BIG, C_ORANGE, buf);
     snprintf(buf, sizeof(buf), "LEN %2d  ACCENT %d  FLAM %dms", pat->length, p->total_accent, p->flam_ms);
     gfx_text(112, 58, FONT_BIG, C_TEXT, buf);
+    snprintf(buf, sizeof(buf), "KIT %s", rx_drums_kit_name(p->drum_kit));
+    gfx_text(366, 60, FONT_SMALL, C_ORANGE, buf);
     gfx_text(440, 60, FONT_SMALL, C_DIM, a->drum_view ? "[SOUND]  SELECT:GRID" : "[GRID]   SELECT:SOUND");
 
     if (a->drum_view == 0) {
@@ -1071,7 +1067,7 @@ static void draw_drums(app_t* a)
             gfx_fill(4, y, 52, rh - 3, selr ? C_PANEL2 : C_PANEL);
             gfx_fill(4, y + rh - 5, (int)(52.0f * rx_clampf(m, 0.0f, 1.0f)), 2, C_ORANGE);
             gfx_text(10, y + 4, FONT_BIG, p->mute[RX_TRACK_BD + v] ? C_RED : (selr ? C_WHITE : C_TEXT),
-                     rx_drum_short_names[v]);
+                     rx_drums_voice_short(p->drum_kit, v));
             for (s = 0; s < RX_STEPS; ++s) {
                 const int x = x0 + s * cw;
                 const uint8_t st = pat->step[v][s];
@@ -1102,11 +1098,11 @@ static void draw_drums(app_t* a)
             const int sy = 384;
             const int dv = a->drum_row;
             int k;
-            gfx_text(8, sy, FONT_BIG, C_ORANGE, drum_full[dv]);
+            gfx_text(8, sy, FONT_BIG, C_ORANGE, rx_drums_voice_name(p->drum_kit, dv));
             for (k = 0; k < RX_DP_COUNT; ++k) {
                 const int x = 150 + k * 70;
-                const int used = drum_param_used(dv, k);
-                gfx_text(x, sy, FONT_SMALL, used ? C_DIM : C_GRID2, drum_param_label(dv, k));
+                const int used = drum_param_used(a, dv, k);
+                gfx_text(x, sy, FONT_SMALL, used ? C_DIM : C_GRID2, drum_param_label(p->drum_kit, dv, k));
                 if (k == RX_DP_PAN)
                     draw_pan(x, sy + 16, 60, 10, p->drum_param[dv][k], C_ORANGE);
                 else
@@ -1130,10 +1126,10 @@ static void draw_drums(app_t* a)
             const int y = y0 + v * rh;
             const int selr = v == a->drum_prow;
             gfx_fill(4, y, 110, rh - 4, selr ? C_PANEL2 : C_PANEL);
-            gfx_text(8, y + 6, FONT_SMALL, selr ? C_WHITE : C_TEXT, drum_full[v]);
+            gfx_text(8, y + 6, FONT_SMALL, selr ? C_WHITE : C_TEXT, rx_drums_voice_name(p->drum_kit, v));
             for (k = 0; k < RX_DP_COUNT; ++k) {
                 const int x = x0 + k * cw;
-                const int used = drum_param_used(v, k);
+                const int used = drum_param_used(a, v, k);
                 const uint8_t val = p->drum_param[v][k];
                 const int sel = selr && k == a->drum_pcol;
                 gfx_fill(x, y, cw - 6, rh - 4, sel ? C_GRID2 : C_PANEL);
@@ -1146,7 +1142,7 @@ static void draw_drums(app_t* a)
                 if (sel) gfx_rect(x - 1, y - 1, cw - 4, rh - 2, C_WHITE);
             }
         }
-        snprintf(buf, sizeof(buf), "%s: %s", drum_full[a->drum_prow], drum_param_label(a->drum_prow, a->drum_pcol));
+        snprintf(buf, sizeof(buf), "%s: %s", rx_drums_voice_name(p->drum_kit, a->drum_prow), drum_param_label(p->drum_kit, a->drum_prow, a->drum_pcol));
         gfx_text(8, 440, FONT_SMALL, C_ORANGE, buf);
     }
 }
@@ -1333,7 +1329,7 @@ static void draw_setup(app_t* a)
         gfx_hline(x + 8, 300, 228, C_GRID2);
         gfx_text(x + 8, 308, FONT_BIG, C_RED, "REPLICANT");
         gfx_text(x + 80, 308, FONT_BIG, C_TEXT, "X0X v" RX_VERSION);
-        gfx_text(x + 8, 328, FONT_SMALL, C_DIM, "2x acid voice + 909 kit");
+        gfx_text(x + 8, 328, FONT_SMALL, C_DIM, "2x acid + 909/707/808 kit");
         gfx_text(x + 8, 342, FONT_SMALL, C_DIM, "for RK3566 / H700 handhelds");
         gfx_text(x + 8, 364, FONT_SMALL, C_TEXT, "by DanimanX");
         gfx_text(x + 8, 378, FONT_SMALL, C_DIM, "x.com/DanimanX");
@@ -1421,8 +1417,8 @@ void ui_draw(app_t* a)
             : "DIR SELECT  A+UP/DN FINE  A+L/R COARSE  X/Y PREVIEW  L2/R2 PATTERN  SEL VIEW");
     } else if (a->page == PAGE_DRUMS) {
         draw_footer(a, a->drum_view == 0
-            ? "A ON/OFF  X ACCENT  Y FLAM  B CLEAR  A+L/R LENGTH  L2/R2 PATTERN  SEL+R2 RANDOM"
-            : "DIR SELECT  A+UP/DN FINE  A+L/R COARSE  A/X AUDITION  SEL VIEW");
+            ? "A ON/OFF  X ACC  Y FLAM  A+L/R LEN  L2/R2 PAT  SEL+L1/R1 KIT  SEL+R2 RANDOM"
+            : "DIR SELECT  A+UP/DN FINE  A+L/R COARSE  A/X AUDITION  SEL+L1/R1 KIT  SEL VIEW");
     } else {
         draw_footer(a, hints[a->page]);
     }

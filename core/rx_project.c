@@ -80,6 +80,7 @@ void rx_project_init(rx_project* p)
     p->total_accent = 90;
     p->play_mode = RX_PLAY_PATTERN;
     p->flam_ms = 20;
+    p->drum_kit = RX_KIT_909;
 
     for (t = 0; t < RX_ACID_TRACKS; ++t) {
         default_acid_patch(&p->acid_patch[t], t);
@@ -290,6 +291,7 @@ int rx_project_sanitise(rx_project* p)
     p->total_accent = clamp_u8(p->total_accent, 0, 127);
     p->play_mode    = clamp_u8(p->play_mode, 0, 1);
     p->flam_ms      = clamp_u8(p->flam_ms, 5, 45);
+    p->drum_kit     = clamp_u8(p->drum_kit, 0, RX_KIT_COUNT - 1);
 
     for (t = 0; t < RX_NUM_TRACKS; ++t)
         p->mute[t] = p->mute[t] ? 1 : 0;

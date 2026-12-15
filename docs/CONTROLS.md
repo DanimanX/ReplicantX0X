@@ -54,11 +54,13 @@ TUBE, HARD, FUZZ, FOLD), DRIVE, TONE, D.MIX, LEVEL, PAN, DELAY send.
 | B | Clear step |
 | A + LEFT / RIGHT | Pattern length |
 | L2 / R2 | Previous / next pattern |
+| SELECT + L1 / R1 | Previous / next drum kit (909 · 707 · 808; stored in the project) |
 
 ## DRUMS — sound view
 
 Table of the 11 voices × TUNE, DECAY, TONE, ATTACK (snappy on SD), LEVEL, PAN,
-DELAY. A + direction edits, A / X audition.
+DELAY. A + direction edits, A / X audition. SELECT + L1 / R1 also switches
+the kit here; the current kit is shown in the header (`KIT 909` / `707` / `808`).
 
 ## SONG
 
@@ -75,7 +77,7 @@ DELAY. A + direction edits, A / X audition.
 ## MIXER
 
 Rows: LEVEL, PAN, DELAY SEND, MUTE, and the MASTER strip (BPM, SWING,
-MASTER, DELAY TIME, DELAY FEEDBACK, DELAY LEVEL, 909 ACCENT, FLAM time).
+MASTER, DELAY TIME, DELAY FEEDBACK, DELAY LEVEL, DRUM ACCENT, FLAM time).
 A + direction edits, B mutes the selected track, X auditions drums.
 
 ## Desktop keyboard (testing on a PC)
@@ -87,7 +89,8 @@ Backspace = SELECT, Enter or Space = START, Esc = MENU.
 
 * **Routing FOLLOW PAGE** (default): any channel plays the track on screen.
 * **Routing BY CHANNEL**: ACID 1 = ch 1, ACID 2 = ch 2, DRUMS = ch 10
-  (configurable). Drums use the GM / TR-909 note map (36 BD, 38 SD, 42 CH…).
+  (configurable). Drums use the GM / TR-909 note map (36 BD, 38 SD, 42 CH…)
+  for the 909, 707 and 808 kits.
 * **Recording**: arm with SELECT + A.
   *Playing* → notes are quantized into the pattern in real time.
   *Stopped* → step recording: every note is written at the cursor, which

@@ -1,6 +1,7 @@
 /*
  * ReplicantX0X - portable DSP core
- * rx_drums.h : TR-909 style drum kit, a C99 port of the Replicant909 voices
+ * rx_drums.h : drum kits (TR-909 port of the Replicant909 voices, plus
+ * selectable TR-707 and TR-808 models). All kits share the 11-voice layout
  * (BD, SD, LT, MT, HT, RS, CP analog models + 6-bit PCM CH/OH/CC/RC with
  * OH choke). Envelopes were rewritten as one-multiply recursions so the
  * per-sample cost has no exp()/pow() calls (cheap on Cortex-A53 and easy
@@ -26,6 +27,7 @@ extern "C" {
 
 typedef struct {
     int   id;
+    int   kit;           /* RX_KIT_* this voice was triggered with */
     int   active;
     float sr;
 
@@ -57,6 +59,7 @@ typedef struct {
 
 typedef struct {
     rx_drum_voice v[RX_DRUM_VOICES];
+    int   kit;           /* RX_KIT_* currently selected */
     float sr;
 } rx_drum_kit;
 
@@ -68,6 +71,8 @@ const int8_t* rx_drums_rom(int which, int* length); /* which: RX_CH, RX_OH, RX_C
 
 void  rx_drums_init(rx_drum_kit* kit, float sample_rate);
 void  rx_drums_reset(rx_drum_kit* kit);
+/* Select the drum kit (RX_KIT_909 / RX_KIT_707 / RX_KIT_808). Resets voices. */
+void  rx_drums_set_kit(rx_drum_kit* kit, int kit_id);
 
 /* params: drum_param[voice][RX_DP_*] from the project */
 void  rx_drums_apply_params(rx_drum_kit* kit, const uint8_t params[RX_DRUM_VOICES][RX_DP_COUNT]);
@@ -82,6 +87,12 @@ int   rx_drums_note_to_voice(int note);
 int   rx_drums_voice_to_note(int voice);
 
 extern const char* const rx_drum_short_names[RX_DRUM_VOICES];
+
+/* Kit-aware names and parameter metadata (for the UI). */
+const char* rx_drums_kit_name(int kit);
+const char* rx_drums_voice_name(int kit, int voice);
+const char* rx_drums_voice_short(int kit, int voice);
+int         rx_drums_param_used(int kit, int voice, int param);
 
 #ifdef __cplusplus
 }

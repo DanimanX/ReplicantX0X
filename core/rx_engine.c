@@ -81,6 +81,10 @@ static void apply_params(rx_engine* e, int force)
             e->send[RX_TRACK_BD + i] = rx_p01(p->drum_param[i][RX_DP_DELAY]);
         }
     }
+    if (force || e->drum_kit_cache != (int)p->drum_kit) {
+        e->drum_kit_cache = (int)p->drum_kit;
+        rx_drums_set_kit(&e->kit, p->drum_kit);
+    }
     e->params_valid = 1;
 }
 
@@ -108,6 +112,7 @@ void rx_engine_init(rx_engine* e, float sample_rate, rx_project* prj,
         e->midi.ch_acid[t] = (uint8_t)t;
     }
     rx_drums_init(&e->kit, sample_rate);
+    e->drum_kit_cache = -1;
 
     e->midi.ch_drum = 9;
     e->midi.route_follow = 1;

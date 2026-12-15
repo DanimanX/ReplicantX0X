@@ -323,7 +323,7 @@ static const tour_ev promo[] = {
 static void usage(const char* exe)
 {
     fprintf(stderr,
-            "ReplicantX0X " RX_VERSION " - acid + 909 groovebox for Linux handhelds\n"
+            "ReplicantX0X " RX_VERSION " - acid + 909/707/808 groovebox for Linux handhelds\n"
             "usage: %s [--windowed|--fullscreen] [--scale N] [--rate HZ] [--home DIR]\n"
             "          [--tour FRAMES_DIR]  (scripted UI tour, writes BMP frames)\n"
             "          [--promo FRAMES_DIR] [--project FILE]  (Blade promo capture at 30 fps)\n", exe);
