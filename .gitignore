@@ -1,0 +1,26 @@
+# Build output and fetched dependencies
+build/
+build-*/
+dist/
+*.o
+*.a
+compile_commands.json
+
+# Runtime files (projects, exports, logs)
+exports/
+projects/
+settings.cfg
+*.rx0x
+log.txt
+*.log
+*.wav
+*.mid
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Codewhale session state
+.codewhale/

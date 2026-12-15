@@ -1,0 +1,63 @@
+#!/bin/sh
+# ReplicantX0X launcher for Linux handhelds (PortMaster layout, POSIX sh).
+# Works with ArkOS / dArkOS, ROCKNIX, muOS, Knulli, AmberELEC, JELOS
+# on RK3566 (RG353x, RG503, RGB30, RGB10 Max 3...) and H700 (RG34XX, RG35XX),
+# and with the Replicant Recompiled Card (/ports under BusyBox sh).
+# Without PortMaster it falls back to running the binary directly.
+
+XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+
+if [ -d "/opt/system/Tools/PortMaster/" ]; then
+  controlfolder="/opt/system/Tools/PortMaster"
+elif [ -d "/opt/tools/PortMaster/" ]; then
+  controlfolder="/opt/tools/PortMaster"
+elif [ -d "$XDG_DATA_HOME/PortMaster/" ]; then
+  controlfolder="$XDG_DATA_HOME/PortMaster"
+elif [ -f "/mnt/SDCARD/App/PortMaster/control.txt" ]; then
+  controlfolder="/mnt/SDCARD/App/PortMaster"
+elif [ -d "${RR_PORTS_DIR:-/ports}" ]; then
+  controlfolder="${RR_PORTS_DIR:-/ports}"
+else
+  controlfolder="/roms/ports/PortMaster"
+fi
+
+if [ -f "$controlfolder/control.txt" ]; then
+  . "$controlfolder/control.txt"
+  [ -f "${controlfolder}/mod_${CFW_NAME}.txt" ] && . "${controlfolder}/mod_${CFW_NAME}.txt"
+  get_controls 2>/dev/null
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -n "$directory" ] && [ -d "/$directory/ports/replicantx0x" ]; then
+  GAMEDIR="/$directory/ports/replicantx0x"
+else
+  GAMEDIR="$SCRIPT_DIR/replicantx0x"
+fi
+
+cd "$GAMEDIR" || exit 1
+: > "$GAMEDIR/log.txt"
+exec >> "$GAMEDIR/log.txt" 2>&1
+
+[ -n "$sdl_controllerconfig" ] && export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
+export RX_HOME="$GAMEDIR"
+
+# Optional: expose the console as a USB MIDI device to a PC (needs root and
+# a USB-C port in device/OTG mode). Enable by creating the file "usb_gadget".
+if [ -f "$GAMEDIR/usb_gadget" ]; then
+  ${ESUDO:-} "$GAMEDIR/usb_midi_gadget.sh" start
+fi
+
+chmod +x "$GAMEDIR/replicantx0x"
+if command -v pm_platform_helper >/dev/null 2>&1; then
+  pm_platform_helper "$GAMEDIR/replicantx0x"
+fi
+
+./replicantx0x --fullscreen
+
+if [ -f "$GAMEDIR/usb_gadget" ]; then
+  ${ESUDO:-} "$GAMEDIR/usb_midi_gadget.sh" stop
+fi
+
+if command -v pm_finish >/dev/null 2>&1; then
+  pm_finish
+fi

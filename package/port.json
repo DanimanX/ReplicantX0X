@@ -1,0 +1,19 @@
+{
+    "version": 2,
+    "name": "replicantx0x.zip",
+    "items": ["ReplicantX0X.sh", "replicantx0x"],
+    "items_opt": null,
+    "attr": {
+        "title": "ReplicantX0X",
+        "porter": ["DanimanX"],
+        "desc": "Acid + 909 groovebox / mini DAW: two TB-303 style voices, a TR-909 style kit, song mode, USB MIDI in/out/clock, WAV and MIDI export.",
+        "inst": "Ready to run. Plug a USB MIDI controller in the USB-C port (OTG adapter) to play and record.",
+        "genres": ["other"],
+        "image": null,
+        "rtr": true,
+        "exp": false,
+        "runtime": null,
+        "reqs": [],
+        "arch": ["aarch64"]
+    }
+}

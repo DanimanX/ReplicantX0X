@@ -1,0 +1,248 @@
+<p align="center">
+  <img src="assets/replicantx0x-demo.gif" alt="ReplicantX0X running the scripted tour: ACID 1 note grid and sound knobs, DRUMS grid and per-voice knobs, MIXER and SONG pages" width="480">
+</p>
+<p align="center"><em>The scripted UI tour captured from the real SDL2 build at 640x480 (10 fps).</em></p>
+
+# ReplicantX0X
+
+[![Follow @DanimanX on X](https://img.shields.io/badge/follow-%40DanimanX-000000.svg?logo=x&logoColor=white)](https://x.com/DanimanX)
+
+**Follow [@DanimanX](https://x.com/DanimanX) on X** for news, demos and new releases. Bug reports and ideas are welcome in [GitHub Issues](https://github.com/DanimanX/ReplicantX0X/issues).
+
+**ReplicantX0X** is a portable acid + 909 groovebox and mini DAW for Linux handhelds
+(RK3566 / H700: RG353x, RG503, RGB30, RG34XX, RG35XX with ArkOS, ROCKNIX, muOS,
+Knulli, AmberELEC, JELOS...) and the desktop. It combines the **TB-303-style acid
+voice of [Replicant303](https://github.com/DanimanX/Replicant303)** and the
+**TR-909-style kit of [Replicant909](https://github.com/DanimanX/Replicant909)**
+in one C99 DSP core with no heap allocation, a x0x step sequencer, song mode,
+USB MIDI in/out/clock and WAV / MIDI export.
+
+The portable DSP core is about 2,900 lines of C99, plus the SDL2 front-end and
+tools (about 6,750 lines in total), with no dynamic allocation in the engine
+after boot: project 4,358 bytes, engine state 19,696 bytes. It is written to
+stay light on a 1 GB handheld and to be the reference implementation for a
+later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK3566 port.
+
+---
+
+## Features
+
+- **2 x TB-303 acid voices** (port of the Replicant303 DSP): PolyBLEP saw/square
+  VCO, 4-pole diode ladder VCF, 303 envelopes with accent and capacitor slide,
+  and a 5-model distortion unit (RAT, TUBE, HARD, FUZZ, FOLD) with drive, tone
+  and dry/wet mix. Per voice: tune, cutoff, resonance, env mod, decay, accent,
+  level, pan and delay send.
+- **11-voice TR-909 kit** (port of the Replicant909 voices): BD, SD, LT, MT,
+  HT, RS, CP analog models plus 6-bit PCM-generated CH, OH, CC and RC ROMs at
+  32 kHz, with open-hat choke, flam and total accent. Per voice: tune, decay,
+  tone, attack, level, pan and delay send.
+- **x0x sequencer**: 16 steps per pattern, 16 patterns per track, gate / accent
+  / slide, pattern length 1..16, transpose, swing, realtime randomizer, copy /
+  paste / clear with undo, 64-row song mode with repeats (1..16) and loop.
+- **Mixer and master**: per-track level, pan, delay send and mute, a ping-pong
+  delay with damped feedback (1/16, 1/8T, 1/8, 3/16, 1/4), BPM 30.0..300.0,
+  swing, master volume and a master limiter.
+- **USB MIDI**: class-compliant USB host controllers (any `/dev/snd/midiC*D*`),
+  plus an optional `f_midi` gadget script so a PC/DAW sees the console as
+  `ReplicantX0X`. Routing by page or by channel (ACID 1 = 1, ACID 2 = 2,
+  DRUMS = 10), realtime recording, step recording, MIDI clock in/out, start/
+  stop/continue and song position pointer, acid CC control, pitch bend, program
+  change.
+- **Persistence and export**: 16 project slots plus autosave (`.rx0x`, the raw
+  project struct), WAV render (16-bit stereo) and Standard MIDI File export,
+  both from the SETUP page and headless with `rx_render`.
+- **640x480 SDL2 UI** scaled to any panel, with a built-in bitmap font
+  (Terminus, SIL OFL 1.1) and no external assets.
+
+## Screenshots
+
+| ACID notes | ACID sound |
+|---|---|
+| ![ACID 1 notes](assets/screenshot-acid.png) | ![ACID 1 sound](assets/screenshot-acid-sound.png) |
+| **DRUMS grid** | **DRUMS sound** |
+| ![DRUMS grid](assets/screenshot-drums.png) | ![DRUMS sound](assets/screenshot-drums-sound.png) |
+| **MIXER** | **SONG** |
+| ![MIXER](assets/screenshot-mixer.png) | ![SONG](assets/screenshot-song.png) |
+
+![SETUP](assets/screenshot-setup.png)
+
+## Install on a handheld (PortMaster)
+
+Download `ReplicantX0X-aarch64.zip` from [Releases](https://github.com/DanimanX/ReplicantX0X/releases),
+unzip it into `/roms/ports/` and launch **ReplicantX0X** from the ports menu.
+The zip follows the PortMaster layout:
+
+```
+ReplicantX0X.sh          launcher (PortMaster control.txt aware, falls back to a direct run)
+replicantx0x/
+  replicantx0x           aarch64 binary (glibc 2.27+ / SDL2 2.0.14+)
+  usb_midi_gadget.sh     optional USB MIDI device mode (create the file "usb_gadget" to enable)
+  port.json              PortMaster metadata
+  README.md  LICENSE  docs/CONTROLS.md
+  projects/  exports/    created by the installer; saves and exports live here
+```
+
+Plug a USB MIDI keyboard into the USB-C port (OTG adapter) and play; no setup
+is needed. To expose the console itself as a USB MIDI device to a PC, create the
+empty file `usb_gadget` in the game folder (needs root and a USB-C port in
+device mode).
+
+Controls are in [`docs/CONTROLS.md`](docs/CONTROLS.md). The short version:
+**START** play/stop, **L1/R1** change page, **A + direction** edits, **SELECT + A**
+arms recording, **MENU** quits and autosaves.
+
+## Build (desktop / native)
+
+Needs CMake, a C99 compiler and SDL2 (`libsdl2-dev` on Debian/Ubuntu, `sdl2` on Arch):
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+Run it:
+
+```sh
+./build/replicantx0x --windowed          # or --fullscreen, --scale N, --rate HZ, --home DIR
+```
+
+Headless tools built alongside:
+
+```sh
+./build/rx_test                          # 31 core self-tests (parser, DSP, sequencer, MIDI, project, export)
+./build/rx_render -o demo.wav -m demo.mid    # render the factory demo song (19 bars, 37 s at 130 BPM)
+./build/rx_render -p song.rx0x -o song.wav   # render a saved project
+./build/rx_romdump outdir                # export the 4 six-bit drum ROMs as .hex and Quartus .mif
+```
+
+## Cross-compile for aarch64 handhelds
+
+The arm64 build uses clang + lld against a minimal Debian bullseye arm64
+sysroot (glibc 2.31, SDL 2.0.14 headers), so the binary runs on old firmwares:
+
+```sh
+scripts/make_sysroot.sh build/sysroot-arm64
+cmake -S . -B build-arm64 -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-clang.cmake \
+      -DRX_SYSROOT=$PWD/build/sysroot-arm64 -DRX_TARGET_A53=ON
+cmake --build build-arm64 -j
+scripts/package.sh build-arm64 dist/ReplicantX0X-aarch64.zip
+```
+
+The resulting binary needs at most `GLIBC_2.27` and links dynamically to
+`libSDL2-2.0.so.0`. `RX_TARGET_A53=ON` adds `-mcpu=cortex-a53 -O2 -fno-math-errno`.
+
+## MIDI
+
+- **USB MIDI host**: every raw MIDI node in `/dev/snd/midiC*D*` is opened
+  (read/write) and rescanned once per second, so hot-plug works.
+- **Routing FOLLOW PAGE** (default): any channel plays the track on screen.
+  **BY CHANNEL**: ACID 1 = ch 1, ACID 2 = ch 2, DRUMS = ch 10 (all configurable
+  in SETUP). Drums use the GM / TR-909 note map (36 BD, 38 SD, 41 LT, 42 CH...).
+- **Recording**: arm with SELECT + A. While playing, incoming notes are
+  quantized into the nearest step; while stopped, each note is written to the
+  cursor step and the cursor advances. Velocity >= 100 sets accent.
+- **Acid CCs**: 74 cutoff, 71 resonance, 73 env mod, 72 decay, 16 accent,
+  17 drive, 18 tone, 19 dist mix, 20 dist type, 21 wave, 22 tune, 7 level,
+  10 pan, 91 delay send, 120/123 all notes off. Pitch bend is +/-2 semitones.
+  Program change selects the pattern.
+- **Sync**: INTERNAL sends MIDI clock and start/stop/continue (CLOCK OUT).
+  EXTERNAL follows incoming clock, start/stop/continue and song position pointer.
+- **USB device mode**: `scripts/usb_midi_gadget.sh start|stop|status` sets up an
+  `f_midi` gadget over configfs; the gadget node shows up as `/dev/snd/midiC*D*`
+  and is picked up like any other port.
+
+## Project files
+
+A project is the raw `rx_project` struct (4,358 bytes, `uint8_t` fields only,
+versioned, magic `RX0X`), saved atomically (write to `.tmp`, rename) as
+`projects/autosave.rx0x` and `projects/slot01.rx0x` .. `slot16.rx0x` under the
+base directory (`RX_HOME`, `--home` or the current directory). Loaded files are
+validated and clamped by `rx_project_sanitise`. `settings.cfg` stores the audio
+buffer (128/256/512/1024 frames), MIDI channels, routing, sync, clock/notes out,
+the selected slot and the confirm-button orientation.
+
+## Architecture
+
+```
+core/       portable C99 DSP core, no OS calls, no heap:
+              rx_acid.*     TB-303 voice (VCO, diode ladder VCF, envelopes, distortion)
+              rx_drums.*    TR-909 kit + 6-bit drum ROM generator
+              rx_engine.*   sequencer, song mode, mixer, delay, limiter, MIDI handling
+              rx_midi.*     streaming MIDI parser (running status, sysex, realtime)
+              rx_project.*  project format, defaults, factory demo, validation
+              rx_ring.h     lock-free SPSC event rings (MIDI, UI, audio threads)
+              rx_math.*     sine table, fast tanh, one-pole helpers
+io/         rx_io.*     project save/load, WAV render, SMF export (hosted only)
+platform/   linux/      SDL2 front-end: gfx, bitmap font, input, midi_linux, ui, main
+tools/      rx_test, rx_render, rx_romdump, gen_font.py
+scripts/    make_sysroot.sh, package.sh, usb_midi_gadget.sh
+cmake/      aarch64-clang.cmake cross toolchain file
+```
+
+Threading contract: `rx_engine_render()` runs on the SDL audio callback thread;
+the MIDI thread owns `/dev/snd/midi*`; the UI thread edits the shared project
+(single-byte edits are race-free; whole-project replacement happens with audio
+locked). Events cross threads through lock-free single-producer rings. The
+project struct can be mapped 1:1 into a block RAM and the engine has no
+floating-point state that cannot be copied with `memcpy`.
+
+## Replicant Card / FPGA port
+
+The core was designed so it can move to the Replicant Card family without
+rearchitecting the DSP. [`docs/FPGA_PORT.md`](docs/FPGA_PORT.md) documents the
+usable signals and the integration plan for both cards:
+
+- **Replicant Recompiled Card (RK3566, no FPGA on the card):** the same arm64
+  binary runs on the RK3566 Linux image; audio goes out on `I2S3_M1` to the
+  Pocket FPGA (48 kHz/16-bit), video on `BT.1120`, input via the Pocket
+  `uinput` bridge. The card also has a 3.5 mm TRS MIDI IN/OUT pair on `UART8`
+  that currently needs a serial MIDI backend in `midi_linux.c` (the shipped
+  backend only opens ALSA raw MIDI nodes).
+- **Replicant Analog Card (Cyclone V FPGA):** the card has no audio codec and
+  its USB-C is power-only; audio and MIDI must travel through the Pocket slot
+  (the card exposes 30 cartridge bus lines, 128 MB SDRAM and microSD). The
+  portable core plus `rx_romdump` (drum ROMs as `.hex` / `.mif`) is the input
+  to that future gateware.
+
+## Verification
+
+- `rx_test`: **31 checks pass** on the native build (MIDI parser, demo render
+  with no NaN/Inf and limiter <= 0 dBFS, every drum voice, acid note on/off,
+  external clock and tempo detection, MIDI out clock/start, live record,
+  project save/load/roundtrip, SMF export).
+- Native render speed on the development host (Intel i7-1370P, single thread):
+  **about 50-58x realtime** (about 0.14-0.16 s CPU for 8 s of audio).
+- The aarch64 build compiles cleanly with clang + lld against the bullseye
+  sysroot. It has **not been run on a handheld yet** (no qemu user-mode on the
+  build machine), and the USB MIDI gadget path has **not been tested on
+  hardware**.
+- The SDL2 UI was exercised end to end by the scripted `--tour` run (157
+  frames, ACID / DRUMS / MIXER / SONG / SETUP pages), which produced the
+  screenshots and GIF in `assets/`.
+
+## Status and known limitations
+
+- Version **0.0.1**. Verified on the desktop build only; handheld hardware is
+  untested (see above).
+- The drum PCM ROMs are generated deterministically at start-up (no sample
+  files); the 6-bit quantization is intentional.
+- The MIDI backend reads `/dev/snd/midiC*D*` only; the Recompiled Card's TRS
+  MIDI on `UART8` is not wired to it yet.
+- No audio recording/overdub to WAV from live MIDI yet; export renders the
+  song from the project.
+
+## Credits
+
+- Acid voice and sequencer behaviour ported from **Replicant303** (MIT).
+- Drum kit ported from **Replicant909** (MIT).
+- Bitmap font rasterised from **Terminus Font** (SIL Open Font License 1.1).
+
+## Contact
+
+News, test reports and questions: **[@DanimanX on X](https://x.com/DanimanX)** or
+[GitHub issues](https://github.com/DanimanX/ReplicantX0X/issues).
+
+## License
+
+[MIT](LICENSE) for ReplicantX0X's own code.

@@ -1,0 +1,127 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: linux-x86_64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config libsdl2-dev libsdl2-2.0-0
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Headless render smoke test
+        run: |
+          mkdir -p /tmp/rxout /tmp/rxrom
+          ./build/rx_render -o /tmp/rxout/demo.wav -m /tmp/rxout/demo.mid
+          ./build/rx_romdump /tmp/rxrom
+          test -s /tmp/rxout/demo.wav
+          test -s /tmp/rxout/demo.mid
+          test -s /tmp/rxrom/rom_ch.hex
+          test -s /tmp/rxrom/rom_rc.mif
+
+      - name: Package native
+        run: |
+          VER="${GITHUB_REF_NAME}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) VER="dev-${GITHUB_SHA::7}" ;; esac
+          NAME="ReplicantX0X-${VER#v}-linux-x86_64"
+          mkdir -p "dist/$NAME"
+          cp build/replicantx0x build/rx_render build/rx_test build/rx_romdump "dist/$NAME/"
+          cp README.md LICENSE "dist/$NAME/"
+          cp -r docs "dist/$NAME/docs"
+          cp -r assets "dist/$NAME/assets"
+          cp -r package "dist/$NAME/package"
+          (cd dist && tar czf "$NAME.tar.gz" "$NAME")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist/ReplicantX0X-*.tar.gz
+          if-no-files-found: error
+
+  aarch64:
+    name: linux-aarch64-portmaster
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm cmake pkg-config xz-utils zip
+
+      - name: Build arm64 sysroot (Debian bullseye, glibc 2.31 + SDL 2.0.14)
+        run: scripts/make_sysroot.sh build/sysroot-arm64
+
+      - name: Configure aarch64
+        run: |
+          cmake -S . -B build-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-clang.cmake \
+            -DRX_SYSROOT="$PWD/build/sysroot-arm64" \
+            -DRX_TARGET_A53=ON \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build aarch64
+        run: cmake --build build-arm64 --parallel
+
+      - name: Check aarch64 binary
+        run: |
+          file build-arm64/replicantx0x
+          readelf -V build-arm64/replicantx0x | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -3
+
+      - name: Package PortMaster zip
+        run: |
+          VER="${GITHUB_REF_NAME}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) VER="dev-${GITHUB_SHA::7}" ;; esac
+          scripts/package.sh build-arm64 "dist/ReplicantX0X-${VER#v}-aarch64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-aarch64
+          path: dist/ReplicantX0X-*-aarch64.zip
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: [native, aarch64]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l artifacts
+          gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --title "ReplicantX0X $GITHUB_REF_NAME" \
+            --notes-file RELEASE_NOTES.md
