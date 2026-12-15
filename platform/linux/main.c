@@ -234,32 +234,52 @@ typedef struct { int ms, btn, down; } tour_ev;
 /* Scripted walk-through, also an end-to-end UI smoke test. */
 static const tour_ev tour[] = {
     { 300, BTN_START, 1 }, { 360, BTN_START, 0 },
+    /* ACID 1 notes */
     { 1500, BTN_RIGHT, 1 }, { 1560, BTN_RIGHT, 0 },
     { 1700, BTN_RIGHT, 1 }, { 1760, BTN_RIGHT, 0 },
     { 1900, BTN_UP, 1 }, { 1960, BTN_UP, 0 },
     { 2100, BTN_UP, 1 }, { 2160, BTN_UP, 0 },
     { 2300, BTN_X, 1 }, { 2360, BTN_X, 0 },
     { 2500, BTN_Y, 1 }, { 2560, BTN_Y, 0 },
+    /* ACID 1 sound */
     { 3200, BTN_SELECT, 1 }, { 3260, BTN_SELECT, 0 },
     { 3500, BTN_RIGHT, 1 }, { 3560, BTN_RIGHT, 0 },
     { 3700, BTN_RIGHT, 1 }, { 3760, BTN_RIGHT, 0 },
     { 3900, BTN_A, 1 }, { 4000, BTN_UP, 1 }, { 4060, BTN_UP, 0 }, { 4160, BTN_UP, 1 }, { 4220, BTN_UP, 0 },
     { 4320, BTN_UP, 1 }, { 4380, BTN_UP, 0 }, { 4480, BTN_UP, 1 }, { 4540, BTN_UP, 0 }, { 4600, BTN_A, 0 },
+    /* ACID 2 notes */
     { 5600, BTN_R1, 1 }, { 5660, BTN_R1, 0 },
+    /* DRUMS grid, 909 */
     { 7200, BTN_R1, 1 }, { 7260, BTN_R1, 0 },
     { 7600, BTN_DOWN, 1 }, { 7660, BTN_DOWN, 0 },
     { 7800, BTN_RIGHT, 1 }, { 7860, BTN_RIGHT, 0 },
     { 8000, BTN_A, 1 }, { 8060, BTN_A, 0 },
     { 8300, BTN_RIGHT, 1 }, { 8360, BTN_RIGHT, 0 },
     { 8500, BTN_X, 1 }, { 8560, BTN_X, 0 },
-    { 9400, BTN_SELECT, 1 }, { 9460, BTN_SELECT, 0 },
-    { 10600, BTN_R1, 1 }, { 10660, BTN_R1, 0 },
-    { 12200, BTN_L1, 1 }, { 12260, BTN_L1, 0 },
-    { 12360, BTN_L1, 1 }, { 12420, BTN_L1, 0 },
-    { 12520, BTN_L1, 1 }, { 12580, BTN_L1, 0 },
-    { 12680, BTN_L1, 1 }, { 12740, BTN_L1, 0 },
-    { 14200, BTN_L1, 1 }, { 14260, BTN_L1, 0 },
-    { 15600, -1, 0 }
+    /* DRUMS grid: cycle kits 909 -> 707 -> 808 -> 909 (SELECT + R1) */
+    { 9000, BTN_SELECT, 1 }, { 9050, BTN_R1, 1 }, { 9120, BTN_R1, 0 }, { 9180, BTN_SELECT, 0 },
+    { 11800, BTN_SELECT, 1 }, { 11850, BTN_R1, 1 }, { 11920, BTN_R1, 0 }, { 11980, BTN_SELECT, 0 },
+    { 14600, BTN_SELECT, 1 }, { 14650, BTN_R1, 1 }, { 14720, BTN_R1, 0 }, { 14780, BTN_SELECT, 0 },
+    /* DRUMS sound view, 909 */
+    { 17000, BTN_SELECT, 1 }, { 17060, BTN_SELECT, 0 },
+    /* DRUMS sound: 707, 808, back to 909 */
+    { 21000, BTN_SELECT, 1 }, { 21050, BTN_R1, 1 }, { 21120, BTN_R1, 0 }, { 21180, BTN_SELECT, 0 },
+    { 24200, BTN_SELECT, 1 }, { 24250, BTN_R1, 1 }, { 24320, BTN_R1, 0 }, { 24380, BTN_SELECT, 0 },
+    { 27400, BTN_SELECT, 1 }, { 27450, BTN_R1, 1 }, { 27520, BTN_R1, 0 }, { 27580, BTN_SELECT, 0 },
+    /* MIXER */
+    { 30200, BTN_R1, 1 }, { 30260, BTN_R1, 0 },
+    { 30600, BTN_DOWN, 1 }, { 30660, BTN_DOWN, 0 },
+    { 30800, BTN_RIGHT, 1 }, { 30860, BTN_RIGHT, 0 },
+    { 31000, BTN_A, 1 }, { 31060, BTN_A, 0 },
+    { 31300, BTN_RIGHT, 1 }, { 31360, BTN_RIGHT, 0 },
+    { 31500, BTN_X, 1 }, { 31560, BTN_X, 0 },
+    /* SONG, then SETUP */
+    { 34000, BTN_L1, 1 }, { 34060, BTN_L1, 0 },
+    { 34160, BTN_L1, 1 }, { 34220, BTN_L1, 0 },
+    { 34320, BTN_L1, 1 }, { 34380, BTN_L1, 0 },
+    { 34480, BTN_L1, 1 }, { 34540, BTN_L1, 0 },
+    { 35600, BTN_L1, 1 }, { 35660, BTN_L1, 0 },
+    { 37400, -1, 0 }
 };
 
 /* Scripted "Blade acid techno" promo: plays the blade project from the top
@@ -274,9 +294,12 @@ static const tour_ev promo[] = {
     { 1200, BTN_RIGHT, 1 }, { 1250, BTN_RIGHT, 0 },
     { 1400, BTN_RIGHT, 1 }, { 1450, BTN_RIGHT, 0 },
     { 1600, BTN_RIGHT, 1 }, { 1650, BTN_RIGHT, 0 },
-    /* bar 3: DRUMS grid */
+    /* bar 3: DRUMS grid, live kit cycle 909 -> 707 -> 808 -> 909 */
     { 3700, BTN_R1, 1 }, { 3760, BTN_R1, 0 },   /* ACID 2 */
     { 3850, BTN_R1, 1 }, { 3910, BTN_R1, 0 },   /* DRUMS */
+    { 4300, BTN_SELECT, 1 }, { 4350, BTN_R1, 1 }, { 4400, BTN_R1, 0 }, { 4450, BTN_SELECT, 0 },
+    { 5300, BTN_SELECT, 1 }, { 5350, BTN_R1, 1 }, { 5400, BTN_R1, 0 }, { 5450, BTN_SELECT, 0 },
+    { 6300, BTN_SELECT, 1 }, { 6350, BTN_R1, 1 }, { 6400, BTN_R1, 0 }, { 6450, BTN_SELECT, 0 },
     /* bar 5: MIXER */
     { 7250, BTN_R1, 1 }, { 7310, BTN_R1, 0 },
     /* bar 7: ACID 1 sound view, sweep CUTOFF fully open then closed */

@@ -1,7 +1,7 @@
 <p align="center">
-  <img src="assets/replicantx0x-demo.gif" alt="ReplicantX0X running the scripted tour: ACID 1 note grid and sound knobs, DRUMS grid and per-voice knobs, MIXER and SONG pages" width="480">
+  <img src="assets/replicantx0x-demo.gif" alt="ReplicantX0X running the scripted tour: ACID 1 note grid and sound knobs, DRUMS grid and per-voice knobs switching 909/707/808 kits, MIXER, SONG and SETUP pages" width="480">
 </p>
-<p align="center"><em>The scripted UI tour captured from the real SDL2 build at 640x480 (10 fps).</em></p>
+<p align="center"><em>The scripted UI tour captured from the real SDL2 build at 640x480 (10 fps), including the new live drum-kit cycle 909 → 707 → 808.</em></p>
 
 # ReplicantX0X
 
@@ -18,8 +18,8 @@ voice of [Replicant303](https://github.com/DanimanX/Replicant303)** and the
 allocation, a x0x step sequencer, song mode, USB MIDI in/out/clock and WAV /
 MIDI export.
 
-The portable DSP core is about 3,270 lines of C99, plus the SDL2 front-end and
-tools (about 7,500 lines in total), with no dynamic allocation in the engine
+The portable DSP core is about 3,260 lines of C99, plus the SDL2 front-end and
+tools (about 7,530 lines in total), with no dynamic allocation in the engine
 after boot: project 4,358 bytes, engine state 19,752 bytes. It is written to
 stay light on a 1 GB handheld and to be the reference implementation for a
 later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK3566 port.
@@ -61,17 +61,19 @@ later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK35
 
 <p align="center">
   <a href="assets/ReplicantX0X-blood-rave-acid.mp4">
-    <img src="assets/screenshot-drums.png" alt="ReplicantX0X — Blood Rave Acid demo video (35 s, 1080p)" width="480">
+    <img src="assets/screenshot-drums.png" alt="ReplicantX0X — Blood Rave Acid demo video (34 s, 1080p)" width="480">
   </a>
 </p>
 
-**[▶ Watch the 35-second demo — `assets/ReplicantX0X-blood-rave-acid.mp4` (1920x1080, 30 fps, H.264 + AAC)](assets/ReplicantX0X-blood-rave-acid.mp4)**
+**[▶ Watch the 34-second demo — `assets/ReplicantX0X-blood-rave-acid.mp4` (1920x1080, 30 fps, H.264 + AAC)](assets/ReplicantX0X-blood-rave-acid.mp4)**
 
 An original Blade-style acid techno track ("Blood Rave Acid", 135 BPM, D minor, 19 bars)
-played by the engine itself: 2x TB-303 acid lines, the 11-voice TR-909 kit, ping-pong delay
+played by the engine itself: 2x TB-303 acid lines, the 11-voice drum kit (the 909, 707 and
+808 models are swapped live during the four-on-the-floor section), ping-pong delay
 and master limiter. Every sound comes from the real-time render of the project and the
 screen in the video is the app's own 640x480 SDL2 UI captured at 30 fps during the same
-run, including live edits (page changes, cutoff sweeps on ACID 1 and ACID 2, song view).
+run, including live edits (page changes, kit cycling with SELECT + L1/R1, cutoff sweeps
+on ACID 1 and ACID 2, song view).
 
 Generate it:
 
@@ -87,8 +89,12 @@ python3 tools/render_promo.py demo assets/ReplicantX0X-blood-rave-acid.mp4
 | ACID notes | ACID sound |
 |---|---|
 | ![ACID 1 notes](assets/screenshot-acid.png) | ![ACID 1 sound](assets/screenshot-acid-sound.png) |
-| **DRUMS grid** | **DRUMS sound** |
-| ![DRUMS grid](assets/screenshot-drums.png) | ![DRUMS sound](assets/screenshot-drums-sound.png) |
+| **DRUMS grid — TR-909** | **DRUMS grid — TR-707** |
+| ![DRUMS grid 909](assets/screenshot-drums.png) | ![DRUMS grid 707](assets/screenshot-drums-707.png) |
+| **DRUMS grid — TR-808** | **DRUMS sound — TR-909** |
+| ![DRUMS grid 808](assets/screenshot-drums-808.png) | ![DRUMS sound 909](assets/screenshot-drums-sound.png) |
+| **DRUMS sound — TR-707** | **DRUMS sound — TR-808** |
+| ![DRUMS sound 707](assets/screenshot-drums-sound-707.png) | ![DRUMS sound 808](assets/screenshot-drums-sound-808.png) |
 | **MIXER** | **SONG** |
 | ![MIXER](assets/screenshot-mixer.png) | ![SONG](assets/screenshot-song.png) |
 
@@ -246,15 +252,16 @@ usable signals and the integration plan for both cards:
 - The aarch64 build compiles cleanly with clang + lld against the bullseye
   sysroot and runs on real handheld hardware (see below). The USB MIDI gadget
   path has **not been tested on hardware**.
-- The SDL2 UI was exercised end to end by the scripted `--tour` run (157
-  frames, ACID / DRUMS / MIXER / SONG / SETUP pages), which produced the
+- The SDL2 UI was exercised end to end by the scripted `--tour` run (375
+  frames: ACID / DRUMS / MIXER / SONG / SETUP pages, including the live
+  909 → 707 → 808 → 909 kit cycle in grid and sound views), which produced the
   screenshots and GIF in `assets/`.
 
 ### Handheld test: Anbernic RG34XX (Knulli)
 
 Tested on 2026-12-15 on an Anbernic RG34XX running Knulli (Batocera.linux 42,
 Linux 4.9.170 aarch64, 973 MB RAM), IP `10.42.0.32`, with the
-`ReplicantX0X-0.0.1-aarch64.zip` release asset (SHA-256
+`ReplicantX0X-0.0.1-aarch64.zip` release asset (v0.0.1, SHA-256
 `e8f4eabb490090eb0bbfb068ff2a333d006f99923738599380e483e57dbb8567`)
 installed into `/userdata/roms/ports/`.
 
@@ -276,7 +283,7 @@ After the tests the port was left installed in `/userdata/roms/ports/` and Emula
 
 ## Status and known limitations
 
-- Version **0.0.1**. Verified on the desktop build and on an Anbernic RG34XX
+- Version **0.0.2**. Verified on the desktop build and on an Anbernic RG34XX
   with Knulli (see the handheld test table above); other handhelds are untested.
 - The drum PCM ROMs are generated deterministically at start-up (no sample
   files); the 6-bit quantization is intentional.

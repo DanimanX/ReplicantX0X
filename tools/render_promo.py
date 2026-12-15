@@ -26,12 +26,18 @@ LEAD = 0.35            # pre-roll with the title card
 SONG_T0 = 0.31         # run time (s) when START was pressed
 CAPTURE_END = 35.53    # last captured frame timestamp (s)
 
-FONT_SANS = "/usr/share/fonts/liberation/LiberationSans-Bold.ttf"
-FONT_MONO = "/usr/share/fonts/liberation/LiberationMono-Bold.ttf"
+FONT_SANS = os.environ.get("RX_PROMO_FONT_SANS", "/usr/share/fonts/liberation/LiberationSans-Bold.ttf")
+FONT_MONO = os.environ.get("RX_PROMO_FONT_MONO", "/usr/share/fonts/liberation/LiberationMono-Bold.ttf")
 
 
 def font(path, size):
-    return ImageFont.truetype(path, size)
+    candidates = [path, os.path.join(os.path.dirname(__file__), "..", "fonts", os.path.basename(path)),
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if "Sans" in path
+                  else "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"]
+    for p in candidates:
+        if os.path.exists(p):
+            return ImageFont.truetype(p, size)
+    return ImageFont.load_default()
 
 
 F_HUGE = font(FONT_SANS, 92)
@@ -60,16 +66,16 @@ C_PINK = (255, 90, 120)
 # (bar from, bar to, tag, title, subtitle, bullets, accent)
 SCENES = [
     (0, 2, "LIVE FROM THE ENGINE", "BLOOD RAVE ACID",
-     "REPLICANTX0X 0.0.1 - ACID + 909 GROOVEBOX FOR LINUX HANDHELDS",
+     "REPLICANTX0X 0.0.2 - ACID + 909/707/808 GROOVEBOX FOR LINUX HANDHELDS",
      [("2x TB-303 acid voices", "Diode ladder VCF, accent, slide, 5 distortion models"),
-      ("11-voice TR-909 kit", "Analog BD/SD/toms/RS/CP + 6-bit PCM hats, crash and ride"),
+      ("11-voice TR-909/707/808 kits", "Analog BD/SD/toms/RS/CP + 6-bit PCM hats, crash and ride"),
       ("135 BPM // D minor", "19-bar song, 16-step patterns, 2x 16 patterns per track")],
      C_CYAN),
-    (2, 4, "909 ENTERS", "FOUR ON THE FLOOR",
-     "KICK, CLAP, CLOSED HATS AND OFFBEAT OPEN HATS",
-     [("TR-909 style kick", "Tuned click, deep sub decay, total accent"),
-      ("Hard hats", "16th closed hats, open hats on the offbeat"),
-      ("Song mode", "64 rows, per-track patterns, repeats and loop")],
+    (2, 4, "LIVE KIT SWITCH", "THREE DRUM KITS",
+     "SELECT + L1/R1 CYCLES 909 -> 707 -> 808 ON THE DRUMS PAGE",
+     [("TR-909 kit", "Tuned click kick, deep sub decay, total accent"),
+      ("TR-707 kit", "Tight 707 bass, snare, toms, rim and hats"),
+      ("TR-808 kit", "Long boomy 808 bass, snare, clap and rim/clave")],
      C_ORANGE),
     (4, 6, "ACID 2 ENTERS", "SQUARE COUNTER LINE",
      "SECOND 303: SQUARE WAVE, TUBE DRIVE, DELAY SEND",
@@ -96,17 +102,17 @@ SCENES = [
       ("Song position", "Bar and repeat shown in the transport header")],
      C_GREEN),
     (12, 15, "THE DROP", "BLOOD RAVE",
-     "909 + DUAL 303 + RAT DRIVE + PING-PONG DELAY + MASTER LIMITER",
+     "909/707/808 KITS + DUAL 303 + RAT DRIVE + PING-PONG DELAY + MASTER LIMITER",
      [], C_RED),
     (15, 16, "FILL", "TOM AND SNARE FILL",
      "FLAM ON THE SNARE, TOMS ACROSS THE BAR",
      [("Flam", "Second hit 18 ms after the main one"),
-      ("Accent", "909 total accent shapes every hit")],
+      ("Accent", "Total accent shapes every hit on every kit")],
      C_ORANGE),
     (16, 18, "DROP AGAIN", "FULL BAND",
-     "BOTH ACID LINES, 909, DELAY AND LIMITER",
+     "BOTH ACID LINES, DRUM KIT, DELAY AND LIMITER",
      [], C_RED),
-    (18, 99, "REPLICANTX0X 0.0.1 // MIT", "FREE AND OPEN SOURCE",
+    (18, 99, "REPLICANTX0X 0.0.2 // MIT", "FREE AND OPEN SOURCE",
      "GITHUB.COM/DANIMANX/REPLICANTX0X",
      [("RK3566 / H700 handhelds", "ArkOS, ROCKNIX, muOS, Knulli, AmberELEC, JELOS"),
       ("Tested on Anbernic RG34XX (Knulli)", "48 kHz ALSA audio, SDL2 UI, 44.7 MB RSS"),
@@ -239,8 +245,8 @@ def main():
             wpx = dr.textlength(txt, font=F_PILL) + 30
             dr.rectangle([x, 24, x + wpx, 60], fill=C_CARD, outline=C_BORDER)
             dr.text((x + wpx / 2, 42), txt, font=F_PILL, fill=col, anchor="mm")
-        dr.text((W // 2, 30), "REPLICANTX0X  0.0.1", font=F_SUB, fill=C_CYAN, anchor="mm")
-        dr.text((W // 2, 66), "ACID + 909 GROOVEBOX // TESTED ON ANBERNIC RG34XX (KNULLI)", font=F_PILL,
+        dr.text((W // 2, 30), "REPLICANTX0X  0.0.2", font=F_SUB, fill=C_CYAN, anchor="mm")
+        dr.text((W // 2, 66), "ACID + 909/707/808 GROOVEBOX // TESTED ON ANBERNIC RG34XX (KNULLI)", font=F_PILL,
                 fill=C_GREEN, anchor="mm")
         parts = [("ACID 1", C_CYAN, bar >= 0), ("ACID 2", C_PINK, 4 <= b < 18 or bar >= 18.0),
                  ("DRUMS", C_ORANGE, 2 <= b < 18 or bar >= 18.0)]
@@ -305,12 +311,12 @@ def main():
             # ---- end card ----
             dr.rectangle([0, 0, W, 86], fill=(10, 5, 9))
             dr.line([(0, 86), (W, 86)], fill=C_RED, width=2)
-            dr.text((W // 2, 43), "REPLICANTX0X  0.0.1  //  MIT", font=F_SUB, fill=C_CYAN, anchor="mm")
+            dr.text((W // 2, 43), "REPLICANTX0X  0.0.2  //  MIT", font=F_SUB, fill=C_CYAN, anchor="mm")
             # small screen + big text
             img = get_frame(frame_ids[-1]).resize((480, 360), Image.Resampling.LANCZOS)
             fr.paste(img, (90, 240))
             dr.rectangle([74, 224, 586, 616], outline=C_RED, width=4)
-            dr.text((90, 660), "19 BARS // 135 BPM // 2x 303 + 909", font=F_PILL, fill=C_DIM)
+            dr.text((90, 660), "19 BARS // 135 BPM // 2x 303 + 909/707/808", font=F_PILL, fill=C_DIM)
             cx = 680
             dr.text((cx, 190), "REPLICANT", font=F_TITLE, fill=C_RED)
             dr.text((cx + dr.textlength("REPLICANT", font=F_TITLE), 190), "X0X", font=F_TITLE, fill=C_WHITE)
@@ -328,7 +334,7 @@ def main():
         # footer
         dr.rectangle([0, H - 46, W, H], fill=(10, 5, 9))
         dr.line([(0, H - 46), (W, H - 46)], fill=C_BORDER, width=1)
-        dr.text((24, H - 23), "REPLICANTX0X 0.0.1 // A PORTABLE ACID + 909 GROOVEBOX FOR LINUX HANDHELDS // MIT",
+        dr.text((24, H - 23), "REPLICANTX0X 0.0.2 // A PORTABLE ACID + 909/707/808 GROOVEBOX FOR LINUX HANDHELDS // MIT",
                 font=F_SMALL, fill=C_DIM, anchor="lm")
         # progress bar
         pw = int((W - 48) * min(1.0, tv / total))

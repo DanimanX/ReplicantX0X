@@ -1,7 +1,24 @@
-# ReplicantX0X 0.0.1
+# ReplicantX0X 0.0.2
 
-First public release: a portable acid + 909 groovebox / mini DAW for Linux
-handhelds and the desktop.
+Second public release: adds selectable TR-707 and TR-808 drum kits alongside
+the TR-909 kit, with regenerated screenshots, GIF and 1080p demo video.
+
+## What's new in 0.0.2
+
+- **Selectable TR-707 and TR-808 drum kits**: the 11-voice drum engine now has
+  three models sharing the same layout (BD, SD, LT, MT, HT, RS, CP analog +
+  deterministic 6-bit PCM CH/OH/CC/RC ROMs at 32 kHz, open-hat choke, flam,
+  total accent). Cycle kits with **SELECT + L1/R1** on the DRUMS page; the kit
+  is a per-project setting (default 909), clamped on load and saved in `.rx0x`.
+- **UI**: the DRUMS page header shows the active kit (`KIT 909` / `707` / `808`)
+  and voice names adapt (e.g. `RIM/CLAVE` on the 808); the tour/GIF now
+  demonstrates the live 909 → 707 → 808 → 909 cycle in grid and sound views.
+- **MIDI export**: the drum track is named after the active kit (`DRUMS 909`,
+  `DRUMS 707`, `DRUMS 808`).
+- **Regenerated assets**: screenshots for all three kits (grid and sound),
+  a 375-frame UI tour GIF and a fresh 1920x1080 promo video with the kit cycle
+  and 0.0.2 titles.
+- **Version 0.0.2** in the app, CMake project and docs.
 
 ## What is in it
 
@@ -9,9 +26,7 @@ handhelds and the desktop.
   4-pole diode ladder VCF, 303 accent + slide envelopes, 5 distortion models
   (RAT, TUBE, HARD, FUZZ, FOLD), full per-voice control.
 - **11-voice drum kits, selectable per project**: TR-909 (ported from
-  Replicant909), TR-707 and TR-808. BD, SD, LT, MT, HT, RS, CP analog models +
-  deterministic 6-bit PCM CH/OH/CC/RC ROMs at 32 kHz, open-hat choke, flam,
-  total accent. Switch with SELECT + L1/R1 on the DRUMS page; default is 909.
+  Replicant909), TR-707 and TR-808.
 - **x0x sequencer and song mode**: 16 steps, 16 patterns per track, gate /
   accent / slide, swing, length, transpose, randomizer, clipboard + undo,
   64-row song with repeats and loop.
@@ -24,24 +39,24 @@ handhelds and the desktop.
 
 ## Downloads
 
-- `ReplicantX0X-0.0.1-aarch64.zip` — PortMaster package for RK3566 / H700
+- `ReplicantX0X-0.0.2-aarch64.zip` — PortMaster package for RK3566 / H700
   handhelds (ArkOS, ROCKNIX, muOS, Knulli, AmberELEC, JELOS), built against
   glibc 2.31 / SDL 2.0.14.
-- `ReplicantX0X-0.0.1-linux-x86_64.tar.gz` — desktop build with the headless
+- `ReplicantX0X-0.0.2-linux-x86_64.tar.gz` — desktop build with the headless
   tools (`rx_render`, `rx_test`, `rx_romdump`).
 
 ## Verification
 
 - `rx_test`: 78/78 checks pass on the native build (includes the 707 and 808 kits).
 - Demo render at 130 BPM: 19 bars, 37 s, no NaN/Inf, master limiter <= 0 dBFS.
-- Scripted UI tour exercised every page (ACID notes/sound, DRUMS grid/sound,
-  MIXER, SONG, SETUP).
+- Scripted UI tour exercised every page (ACID notes/sound, DRUMS grid/sound
+  across 909/707/808, MIXER, SONG, SETUP).
 - aarch64 binary needs at most GLIBC 2.27 and links dynamically to
   `libSDL2-2.0.so.0`.
 - **Handheld test passed** on an Anbernic RG34XX with Knulli (Batocera.linux 42,
-  Linux 4.9.170 aarch64): PortMaster install, fullscreen launcher, ALSA 48 kHz
-  audio, RG34XX controller detection, screen capture, 157-frame UI tour, ~44.7 MB
-  RSS. See the table in the README.
+  Linux 4.9.170 aarch64) with the 0.0.1 package: PortMaster install, fullscreen
+  launcher, ALSA 48 kHz audio, RG34XX controller detection, screen capture,
+  157-frame UI tour, ~44.7 MB RSS. See the table in the README.
 
 ## Known limitations
 

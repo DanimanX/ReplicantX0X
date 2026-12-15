@@ -12,7 +12,7 @@
 #include "midi_linux.h"
 #include "input.h"
 
-#define RX_VERSION "0.0.1"
+#define RX_VERSION "0.0.2"
 
 enum { PAGE_SONG = 0, PAGE_ACID1, PAGE_ACID2, PAGE_DRUMS, PAGE_MIXER, PAGE_SETUP, PAGE_COUNT };
 
