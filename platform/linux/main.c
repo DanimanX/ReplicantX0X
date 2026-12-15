@@ -262,13 +262,71 @@ static const tour_ev tour[] = {
     { 15600, -1, 0 }
 };
 
+/* Scripted "Blade acid techno" promo: plays the blade project from the top
+ * and performs live edits (pages, knob sweeps) while the video is captured.
+ * Times in ms from capture start; START at 0.30 s and bar = 1777.8 ms at
+ * 135 BPM: bars 1-2 intro, 3-4 four-on-floor, 5-6 acid 2, 7-8 drop line,
+ * 9-10 both voices, 11-12 breakdown, 13-15 drop, 16 fill, 17-18 drop,
+ * 19 end fill. */
+static const tour_ev promo[] = {
+    { 300, BTN_START, 1 }, { 360, BTN_START, 0 },
+    /* bar 1: ACID 1 notes, walk the cursor */
+    { 1200, BTN_RIGHT, 1 }, { 1250, BTN_RIGHT, 0 },
+    { 1400, BTN_RIGHT, 1 }, { 1450, BTN_RIGHT, 0 },
+    { 1600, BTN_RIGHT, 1 }, { 1650, BTN_RIGHT, 0 },
+    /* bar 3: DRUMS grid */
+    { 3700, BTN_R1, 1 }, { 3760, BTN_R1, 0 },   /* ACID 2 */
+    { 3850, BTN_R1, 1 }, { 3910, BTN_R1, 0 },   /* DRUMS */
+    /* bar 5: MIXER */
+    { 7250, BTN_R1, 1 }, { 7310, BTN_R1, 0 },
+    /* bar 7: ACID 1 sound view, sweep CUTOFF fully open then closed */
+    { 10650, BTN_L1, 1 }, { 10710, BTN_L1, 0 }, /* MIXER -> DRUMS */
+    { 10800, BTN_L1, 1 }, { 10860, BTN_L1, 0 }, /* -> ACID 2 */
+    { 10950, BTN_L1, 1 }, { 11010, BTN_L1, 0 }, /* -> ACID 1 */
+    { 11100, BTN_SELECT, 1 }, { 11160, BTN_SELECT, 0 }, /* sound view */
+    { 11250, BTN_RIGHT, 1 }, { 11300, BTN_RIGHT, 0 },
+    { 11390, BTN_RIGHT, 1 }, { 11440, BTN_RIGHT, 0 },   /* CUTOFF */
+    { 11600, BTN_A, 1 },
+    { 11700, BTN_RIGHT, 1 }, { 12600, BTN_RIGHT, 0 },   /* open to max */
+    { 12850, BTN_LEFT, 1 }, { 13750, BTN_LEFT, 0 },     /* close to min */
+    { 14000, BTN_A, 0 },
+    /* bar 9: ACID 2 sound view, sweep CUTOFF open then closed */
+    { 14500, BTN_R1, 1 }, { 14560, BTN_R1, 0 }, /* ACID 2 */
+    { 14800, BTN_SELECT, 1 }, { 14860, BTN_SELECT, 0 },
+    { 14950, BTN_RIGHT, 1 }, { 15000, BTN_RIGHT, 0 },
+    { 15090, BTN_RIGHT, 1 }, { 15140, BTN_RIGHT, 0 },   /* CUTOFF */
+    { 15300, BTN_A, 1 },
+    { 15400, BTN_RIGHT, 1 }, { 16300, BTN_RIGHT, 0 },   /* open */
+    { 16550, BTN_LEFT, 1 }, { 17450, BTN_LEFT, 0 },     /* close */
+    { 17700, BTN_A, 0 },
+    /* bar 11: SONG page through the breakdown */
+    { 18150, BTN_L1, 1 }, { 18210, BTN_L1, 0 }, /* ACID 1 */
+    { 18300, BTN_L1, 1 }, { 18360, BTN_L1, 0 }, /* SONG */
+    { 18800, BTN_DOWN, 1 }, { 18860, BTN_DOWN, 0 },
+    { 19000, BTN_DOWN, 1 }, { 19060, BTN_DOWN, 0 },
+    { 19200, BTN_DOWN, 1 }, { 19260, BTN_DOWN, 0 },
+    /* bar 13: the drop, ACID 1 notes view */
+    { 21650, BTN_R1, 1 }, { 21710, BTN_R1, 0 }, /* ACID 1 */
+    { 21850, BTN_SELECT, 1 }, { 21910, BTN_SELECT, 0 }, /* notes view */
+    { 22300, BTN_RIGHT, 1 }, { 22350, BTN_RIGHT, 0 },
+    { 22500, BTN_RIGHT, 1 }, { 22550, BTN_RIGHT, 0 },
+    { 22700, BTN_RIGHT, 1 }, { 22750, BTN_RIGHT, 0 },
+    /* bar 16: fill, DRUMS grid */
+    { 26900, BTN_R1, 1 }, { 26960, BTN_R1, 0 }, /* ACID 2 */
+    { 27050, BTN_R1, 1 }, { 27110, BTN_R1, 0 }, /* DRUMS */
+    /* bar 17: MIXER for the final drop */
+    { 28700, BTN_R1, 1 }, { 28760, BTN_R1, 0 },
+    { 35500, -1, 0 }
+};
+
 /* ================================================================ main */
 static void usage(const char* exe)
 {
     fprintf(stderr,
             "ReplicantX0X " RX_VERSION " - acid + 909 groovebox for Linux handhelds\n"
             "usage: %s [--windowed|--fullscreen] [--scale N] [--rate HZ] [--home DIR]\n"
-            "          [--tour FRAMES_DIR]  (scripted UI tour, writes BMP frames)\n", exe);
+            "          [--tour FRAMES_DIR]  (scripted UI tour, writes BMP frames)\n"
+            "          [--promo FRAMES_DIR] [--project FILE]  (Blade promo capture at 30 fps)\n", exe);
 }
 
 int main(int argc, char** argv)
@@ -277,9 +335,13 @@ int main(int argc, char** argv)
     input_state in;
     int fullscreen = -1, scale = 1, i;
     const char* tour_dir = NULL;
+    const char* promo_dir = NULL;
+    const char* project = NULL;
     const char* home = getenv("RX_HOME");
     Uint32 start_ms, tour_frame = 0;
     int tour_idx = 0;
+    const tour_ev* script = NULL;
+    const char* capture_dir = NULL;
 
     memset(a, 0, sizeof(*a));
     memset(&in, 0, sizeof(in));
@@ -293,8 +355,12 @@ int main(int argc, char** argv)
         else if (!strcmp(argv[i], "--rate") && i + 1 < argc) a->sample_rate = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--home") && i + 1 < argc) home = argv[++i];
         else if (!strcmp(argv[i], "--tour") && i + 1 < argc) tour_dir = argv[++i];
+        else if (!strcmp(argv[i], "--promo") && i + 1 < argc) promo_dir = argv[++i];
+        else if (!strcmp(argv[i], "--project") && i + 1 < argc) project = argv[++i];
         else { usage(argv[0]); return 1; }
     }
+    if (tour_dir) { script = tour; capture_dir = tour_dir; }
+    if (promo_dir) { script = promo; capture_dir = promo_dir; }
     if (fullscreen < 0)
         fullscreen = !(getenv("DISPLAY") || getenv("WAYLAND_DISPLAY"));
 
@@ -324,7 +390,7 @@ int main(int argc, char** argv)
     a->prj = &g_prj;
 
     /* engine needs the final sample rate: probe audio first */
-    if (!tour_dir)
+    if (!script)
         load_settings(a);        /* audio buffer size; MIDI part is reloaded after engine init */
     if (!audio_open(a)) {
         SDL_Quit();
@@ -341,11 +407,17 @@ int main(int argc, char** argv)
     {
         char path[600];
         app_project_path(a, -1, path, sizeof(path));
-        if (tour_dir || !rx_io_load_project(&g_prj, path))
+        if (project) {
+            if (!rx_io_load_project(&g_prj, project))
+                fprintf(stderr, "promo: cannot load %s, using demo\n", project);
+            if (g_prj.play_mode == RX_PLAY_PATTERN)
+                rx_project_load_demo(&g_prj);
+        } else if (script || !rx_io_load_project(&g_prj, path)) {
             rx_project_load_demo(&g_prj);
+        }
     }
     rx_engine_init(&g_eng, (float)a->sample_rate, &g_prj, g_delay, g_delay_frames);
-    if (!tour_dir)
+    if (!script)
         load_settings(a);
     a->audio_buffer = a->audio_buffer ? a->audio_buffer : 256;
 
@@ -355,24 +427,29 @@ int main(int argc, char** argv)
     }
     input_init(a->confirm_south);
     ui_init(a);
-    if (tour_dir)
-        g_eng.midi.clock_out = 0;   /* never talk to real gear during the tour */
-    else
+    if (script) {
+        g_eng.midi.clock_out = 0;   /* never talk to real gear during scripted runs */
+        if (capture_dir && project) {
+            /* promo: start from the top of the song, no loop, no external sync */
+            g_prj.song_loop = 0;
+        }
+    } else {
         midi_linux_start(&g_eng);
+    }
     SDL_PauseAudioDevice(a->audio, 0);
 
-    if (!tour_dir)
+    if (!script)
         ui_toast(a, "REPLICANTX0X " RX_VERSION " - PRESS START");
 
     start_ms = SDL_GetTicks();
     while (!a->quit) {
         const Uint32 frame_start = SDL_GetTicks();
 
-        if (tour_dir) {
+        if (script) {
             const Uint32 t = SDL_GetTicks() - start_ms;
-            while (tour[tour_idx].ms <= (int)t) {
-                if (tour[tour_idx].btn < 0) { a->quit = 1; break; }
-                input_inject(tour[tour_idx].btn, tour[tour_idx].down);
+            while (script[tour_idx].ms <= (int)t) {
+                if (script[tour_idx].btn < 0) { a->quit = 1; break; }
+                input_inject(script[tour_idx].btn, script[tour_idx].down);
                 tour_idx++;
             }
         }
@@ -400,11 +477,24 @@ int main(int argc, char** argv)
                 gfx_screenshot(p);
                 tour_frame++;
             }
+        } else if (promo_dir) {
+            char p[700];
+            FILE* tf;
+            snprintf(p, sizeof(p), "%s/frame_%04u.bmp", promo_dir, tour_frame);
+            gfx_screenshot(p);
+            snprintf(p, sizeof(p), "%s/frames.txt", promo_dir);
+            tf = fopen(p, tour_frame ? "a" : "w");
+            if (tf) {
+                fprintf(tf, "%u %u\n", tour_frame, (unsigned)(SDL_GetTicks() - start_ms));
+                fclose(tf);
+            }
+            tour_frame++;
         }
 
         {
             const Uint32 el = SDL_GetTicks() - frame_start;
-            if (el < 25) SDL_Delay(25 - el); /* ~40 fps UI, keeps the A53/A55 cool */
+            const Uint32 target = promo_dir ? 33 : 25; /* promo: 30 fps, UI otherwise ~40 fps */
+            if (el < target) SDL_Delay(target - el);
         }
     }
 
@@ -412,7 +502,7 @@ int main(int argc, char** argv)
     SDL_PauseAudioDevice(a->audio, 1);
     if (a->export_thread) SDL_WaitThread(a->export_thread, NULL);
     midi_linux_stop();
-    if (!tour_dir) {
+    if (!script) {
         app_save_slot(a, -1);   /* autosave */
         app_save_settings(a);
     }

@@ -54,6 +54,31 @@ later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK35
 - **640x480 SDL2 UI** scaled to any panel, with a built-in bitmap font
   (Terminus, SIL OFL 1.1) and no external assets.
 
+## Demo video (Blade acid techno)
+
+<p align="center">
+  <a href="assets/ReplicantX0X-blood-rave-acid.mp4">
+    <img src="assets/screenshot-drums.png" alt="ReplicantX0X — Blood Rave Acid demo video (35 s, 1080p)" width="480">
+  </a>
+</p>
+
+**[▶ Watch the 35-second demo — `assets/ReplicantX0X-blood-rave-acid.mp4` (1920x1080, 30 fps, H.264 + AAC)](assets/ReplicantX0X-blood-rave-acid.mp4)**
+
+An original Blade-style acid techno track ("Blood Rave Acid", 135 BPM, D minor, 19 bars)
+played by the engine itself: 2x TB-303 acid lines, the 11-voice TR-909 kit, ping-pong delay
+and master limiter. Every sound comes from the real-time render of the project and the
+screen in the video is the app's own 640x480 SDL2 UI captured at 30 fps during the same
+run, including live edits (page changes, cutoff sweeps on ACID 1 and ACID 2, song view).
+
+Generate it:
+
+```sh
+./build/rx_blade demo/blade_acid.rx0x
+SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=demo/audio.raw \
+    ./build/replicantx0x --promo demo/frames --project demo/blade_acid.rx0x --home demo/home
+python3 tools/render_promo.py demo assets/ReplicantX0X-blood-rave-acid.mp4
+```
+
 ## Screenshots
 
 | ACID notes | ACID sound |
@@ -114,6 +139,7 @@ Headless tools built alongside:
 ./build/rx_render -o demo.wav -m demo.mid    # render the factory demo song (19 bars, 37 s at 130 BPM)
 ./build/rx_render -p song.rx0x -o song.wav   # render a saved project
 ./build/rx_romdump outdir                # export the 4 six-bit drum ROMs as .hex and Quartus .mif
+./build/rx_blade blade_acid.rx0x         # write the Blade acid techno demo project (135 BPM, 19 bars)
 ```
 
 ## Cross-compile for aarch64 handhelds
@@ -175,7 +201,7 @@ core/       portable C99 DSP core, no OS calls, no heap:
               rx_math.*     sine table, fast tanh, one-pole helpers
 io/         rx_io.*     project save/load, WAV render, SMF export (hosted only)
 platform/   linux/      SDL2 front-end: gfx, bitmap font, input, midi_linux, ui, main
-tools/      rx_test, rx_render, rx_romdump, gen_font.py
+tools/      rx_test, rx_render, rx_romdump, rx_blade, render_promo.py, gen_font.py
 scripts/    make_sysroot.sh, package.sh, usb_midi_gadget.sh
 cmake/      aarch64-clang.cmake cross toolchain file
 ```
