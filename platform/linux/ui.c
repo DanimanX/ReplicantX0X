@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* ------------------------------------------------------------ palette */
 #define C_BG      0x0A0C11
@@ -145,38 +146,33 @@ static const char* drum_param_label(int kit, int voice, int p)
     return drum_param_names[p];
 }
 
-/* ------------------------------------------------------------ randomizer */
+/* ------------------------------------------------------------ generators */
+static uint32_t* gen_seed(app_t* a)
+{
+    a->gen_seed ^= SDL_GetTicks() * 2654435761u;   /* fresh entropy on every roll */
+    if (!a->gen_seed) a->gen_seed = 0x1234567u;
+    return &a->gen_seed;
+}
+
 static void randomize_acid(app_t* a, int t)
 {
-    static const int scale[7] = { 0, 3, 5, 7, 10, 12, 15 };
-    rx_acid_pattern* p = cur_acid(a, t);
-    const int root = t == 0 ? 36 : 48;
-    int i;
-    for (i = 0; i < RX_STEPS; ++i) {
-        uint8_t f = 0;
-        const int r = rand() % 100;
-        if (r < 78) f |= RX_STEP_GATE;
-        if (rand() % 100 < 28) f |= RX_STEP_ACCENT;
-        if (rand() % 100 < 18) f |= RX_STEP_SLIDE;
-        p->step[i].note = (uint8_t)(root + scale[rand() % 7] - (rand() % 5 == 0 ? 12 : 0));
-        p->step[i].flags = f;
-    }
-    p->step[0].flags |= RX_STEP_GATE;
+    rx_gen_acid_random(cur_acid(a, t), &a->gen_acid[t], gen_seed(a));
 }
 
 static void randomize_drums(app_t* a)
 {
-    rx_drum_pattern* p = cur_drum(a);
-    int s;
-    rx_drum_pattern_clear(p);
-    for (s = 0; s < RX_STEPS; ++s) {
-        if (s % 4 == 0) p->step[RX_BD][s] = s % 8 == 0 ? RX_DRUM_ACCENT : RX_DRUM_ON;
-        else if (rand() % 100 < 10) p->step[RX_BD][s] = RX_DRUM_ON;
-        if (s % 8 == 4) p->step[rand() % 2 ? RX_CP : RX_SD][s] = RX_DRUM_ACCENT;
-        if (rand() % 100 < 70) p->step[RX_CH][s] = (s % 2) ? RX_DRUM_ON : RX_DRUM_ACCENT;
-        if (s % 4 == 2 && rand() % 100 < 60) { p->step[RX_OH][s] = RX_DRUM_ON; p->step[RX_CH][s] = 0; }
-        if (rand() % 100 < 8) p->step[RX_RS][s] = RX_DRUM_ON;
-        if (rand() % 100 < 6) p->step[RX_LT + rand() % 3][s] = RX_DRUM_ON;
+    rx_gen_drum_random(cur_drum(a), a->gen_style, a->gen_density, gen_seed(a));
+}
+
+/* keep a copy of the pattern in the clipboard so SELECT+Y undoes */
+static void backup_pattern(app_t* a)
+{
+    if (a->page == PAGE_ACID1 || a->page == PAGE_ACID2) {
+        a->clip_acid = *cur_acid(a, acid_track_of_page(a->page));
+        a->clip_type = 1;
+    } else if (a->page == PAGE_DRUMS) {
+        a->clip_drum = *cur_drum(a);
+        a->clip_type = 2;
     }
 }
 
@@ -188,7 +184,12 @@ void ui_init(app_t* a)
     for (t = 0; t < RX_ACID_TRACKS; ++t) {
         a->acid_scroll[t] = t == 0 ? 26 : 44;
         a->aud_note[t] = -1;
+        rx_gen_acid_defaults(&a->gen_acid[t], t);
     }
+    a->gen_style = RX_GROOVE_TECHNO;
+    a->gen_density = 50;
+    a->gen_seed = (uint32_t)SDL_GetTicks() ^ 0xA5A5F00Du;
+    a->follow_row = -1;
     a->eng->ui_track = 0;
 }
 
@@ -487,15 +488,255 @@ static void update_mixer(app_t* a, input_state* in)
         rx_engine_audition_drum(a->eng, a->mix_col - RX_ACID_TRACKS, 0);
 }
 
+/* ------------------------------------------------------------ name keyboard */
+#define KB_ROWS 5
+#define KB_COLS 10
+static const char* const kb_chars[KB_ROWS - 1] = { "ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ-_.!", "0123456789" };
+static const char* const kb_actions[3] = { "SPACE", "DEL", "OK" };
+
+static void open_keyboard(app_t* a, int purpose)
+{
+    memset(a->kb_buf, 0, sizeof(a->kb_buf));
+    memcpy(a->kb_buf, a->prj->name, RX_NAME_LEN - 1);
+    a->kb_purpose = purpose;
+    a->kb_row = 0;
+    a->kb_col = 0;
+    a->dialog = DLG_NAME;
+}
+
+static void kb_type(app_t* a, char c)
+{
+    const int len = (int)strlen(a->kb_buf);
+    if (len < RX_NAME_LEN - 1) {
+        a->kb_buf[len] = c;
+        a->kb_buf[len + 1] = 0;
+    }
+}
+
+static void kb_backspace(app_t* a)
+{
+    const int len = (int)strlen(a->kb_buf);
+    if (len > 0) a->kb_buf[len - 1] = 0;
+}
+
+static void kb_commit(app_t* a)
+{
+    int len = (int)strlen(a->kb_buf);
+    while (len > 0 && a->kb_buf[len - 1] == ' ') a->kb_buf[--len] = 0;
+    {
+        int lead = 0;
+        while (a->kb_buf[lead] == ' ') lead++;
+        if (lead) memmove(a->kb_buf, a->kb_buf + lead, strlen(a->kb_buf + lead) + 1);
+    }
+    if (!a->kb_buf[0]) snprintf(a->kb_buf, sizeof(a->kb_buf), "UNTITLED");
+    memset(a->prj->name, 0, RX_NAME_LEN);
+    memcpy(a->prj->name, a->kb_buf, RX_NAME_LEN - 1);
+    a->dialog = DLG_NONE;
+    if (a->kb_purpose == 1) {
+        const int slot = a->slot_cursor;
+        if (app_save_slot(a, slot)) {
+            a->slot = slot;
+            app_save_settings(a);
+            ui_toast(a, "SAVED \"%s\" TO SLOT %02d", a->prj->name, slot + 1);
+        } else {
+            ui_toast(a, "SAVE FAILED (SLOT %02d)", slot + 1);
+        }
+    } else {
+        ui_toast(a, "PROJECT NAME: %s", a->prj->name);
+    }
+}
+
+static void update_keyboard(app_t* a, input_state* in)
+{
+    if (in->pressed[BTN_MENU] || in->pressed[BTN_SELECT]) {
+        a->dialog = a->kb_purpose == 1 ? DLG_SLOTS : DLG_NONE;
+        return;
+    }
+    if (in->pressed[BTN_UP] || in->pressed[BTN_DOWN]) {
+        const int from = a->kb_row;
+        const int to = (from + (in->pressed[BTN_DOWN] ? 1 : KB_ROWS - 1)) % KB_ROWS;
+        if (to == KB_ROWS - 1) a->kb_col = a->kb_col * 3 / KB_COLS;
+        else if (from == KB_ROWS - 1) a->kb_col = rx_clampi(a->kb_col * KB_COLS / 3 + 1, 0, KB_COLS - 1);
+        a->kb_row = to;
+    }
+    if (in->pressed[BTN_LEFT] || in->pressed[BTN_RIGHT]) {
+        const int n = a->kb_row == KB_ROWS - 1 ? 3 : KB_COLS;
+        a->kb_col = (a->kb_col + (in->pressed[BTN_RIGHT] ? 1 : n - 1)) % n;
+    }
+    if (in->pressed[BTN_B]) kb_backspace(a);
+    if (in->pressed[BTN_X]) kb_type(a, ' ');
+    if (in->pressed[BTN_START]) { kb_commit(a); a->a_used = 1; return; }
+    if (in->pressed[BTN_A]) {
+        if (a->kb_row < KB_ROWS - 1) {
+            kb_type(a, kb_chars[a->kb_row][a->kb_col]);
+        } else if (a->kb_col == 0) {
+            kb_type(a, ' ');
+        } else if (a->kb_col == 1) {
+            kb_backspace(a);
+        } else {
+            kb_commit(a);
+            a->a_used = 1;
+        }
+    }
+}
+
+/* ------------------------------------------------------------ slot browser */
+static void update_slots(app_t* a, input_state* in)
+{
+    if (in->pressed[BTN_B] || in->pressed[BTN_MENU]) { a->dialog = DLG_NONE; return; }
+    if (in->pressed[BTN_UP])   a->slot_cursor = (a->slot_cursor + RX_SLOTS - 1) % RX_SLOTS;
+    if (in->pressed[BTN_DOWN]) a->slot_cursor = (a->slot_cursor + 1) % RX_SLOTS;
+    if (in->pressed[BTN_L2] || in->pressed[BTN_LEFT])  a->slot_cursor = 0;
+    if (in->pressed[BTN_R2] || in->pressed[BTN_RIGHT]) a->slot_cursor = RX_SLOTS - 1;
+    if (!in->pressed[BTN_A])
+        return;
+    if (a->slot_mode == 0) {
+        if (!a->slots[a->slot_cursor].used) {
+            ui_toast(a, "SLOT %02d IS EMPTY", a->slot_cursor + 1);
+            return;
+        }
+        a->dialog = DLG_LOAD;
+    } else if (a->slots[a->slot_cursor].used) {
+        a->dialog = DLG_OVERWRITE;
+    } else {
+        open_keyboard(a, 1);
+    }
+}
+
+/* ------------------------------------------------------------ pattern generator */
+enum { GA_PRESET = 0, GA_KEY, GA_SCALE, GA_DENSITY, GA_ACCENT, GA_SLIDE, GA_OCTAVE, GA_COUNT };
+enum { GD_PRESET = 0, GD_STYLE, GD_DENSITY, GD_COUNT };
+
+static const char* const ga_labels[GA_COUNT] = { "PRESET", "KEY", "SCALE", "DENSITY", "ACCENTS", "SLIDES", "OCTAVE JUMPS" };
+static const char* const gd_labels[GD_COUNT] = { "PRESET", "RANDOM STYLE", "DENSITY" };
+
+static int gen_is_acid(app_t* a) { return a->page == PAGE_ACID1 || a->page == PAGE_ACID2; }
+
+static void gen_value_str(app_t* a, int row, char* out, size_t n)
+{
+    if (gen_is_acid(a)) {
+        const rx_acid_gen* g = &a->gen_acid[acid_track_of_page(a->page)];
+        switch (row) {
+        case GA_PRESET:  snprintf(out, n, "%02d %s", a->gen_acid_preset + 1, rx_gen_acid_preset_name(a->gen_acid_preset)); break;
+        case GA_KEY:     snprintf(out, n, "%s", note_names[g->key]); if (out[1] == '-') out[1] = 0; break;
+        case GA_SCALE:   snprintf(out, n, "%s", rx_gen_scale_name(g->scale)); break;
+        case GA_DENSITY: snprintf(out, n, "%d%%", g->density); break;
+        case GA_ACCENT:  snprintf(out, n, "%d%%", g->accent); break;
+        case GA_SLIDE:   snprintf(out, n, "%d%%", g->slide); break;
+        default:         snprintf(out, n, "%d%%", g->octave); break;
+        }
+    } else {
+        switch (row) {
+        case GD_PRESET: snprintf(out, n, "%02d %s", a->gen_drum_preset + 1, rx_gen_drum_preset_name(a->gen_drum_preset)); break;
+        case GD_STYLE:  snprintf(out, n, "%s", rx_gen_groove_name(a->gen_style)); break;
+        default:        snprintf(out, n, "%d%%", a->gen_density); break;
+        }
+    }
+}
+
+static void gen_change(app_t* a, int d)
+{
+    if (gen_is_acid(a)) {
+        rx_acid_gen* g = &a->gen_acid[acid_track_of_page(a->page)];
+        const int np = rx_gen_acid_preset_count();
+        switch (a->gen_row) {
+        case GA_PRESET:  a->gen_acid_preset = (a->gen_acid_preset + d + np) % np; break;
+        case GA_KEY:     g->key = (g->key + d + 12) % 12; break;
+        case GA_SCALE:   g->scale = (g->scale + d + RX_SCALE_COUNT) % RX_SCALE_COUNT; break;
+        case GA_DENSITY: g->density = rx_clampi(g->density + d * 5, 10, 100); break;
+        case GA_ACCENT:  g->accent = rx_clampi(g->accent + d * 5, 0, 100); break;
+        case GA_SLIDE:   g->slide = rx_clampi(g->slide + d * 5, 0, 100); break;
+        default:         g->octave = rx_clampi(g->octave + d * 5, 0, 100); break;
+        }
+    } else {
+        const int np = rx_gen_drum_preset_count();
+        switch (a->gen_row) {
+        case GD_PRESET: a->gen_drum_preset = (a->gen_drum_preset + d + np) % np; break;
+        case GD_STYLE:  a->gen_style = (a->gen_style + d + RX_GROOVE_COUNT) % RX_GROOVE_COUNT; break;
+        default:        a->gen_density = rx_clampi(a->gen_density + d * 5, 0, 100); break;
+        }
+    }
+}
+
+static void gen_apply(app_t* a, int random)
+{
+    if (gen_is_acid(a)) {
+        const int t = acid_track_of_page(a->page);
+        if (random) {
+            randomize_acid(a, t);
+            ui_toast(a, "RANDOM %s LINE", rx_gen_scale_name(a->gen_acid[t].scale));
+        } else {
+            rx_acid_pattern* p = cur_acid(a, t);
+            const uint8_t len = p->length, tr = p->transpose;
+            rx_gen_acid_preset(p, a->gen_acid_preset, a->gen_acid[t].key);
+            p->length = len;
+            p->transpose = tr;
+            ui_toast(a, "PRESET %s", rx_gen_acid_preset_name(a->gen_acid_preset));
+        }
+    } else {
+        if (random) {
+            randomize_drums(a);
+            ui_toast(a, "RANDOM %s GROOVE", rx_gen_groove_name(a->gen_style));
+        } else {
+            rx_drum_pattern* p = cur_drum(a);
+            const uint8_t len = p->length;
+            rx_gen_drum_preset(p, a->gen_drum_preset);
+            p->length = len;
+            ui_toast(a, "PRESET %s", rx_gen_drum_preset_name(a->gen_drum_preset));
+        }
+    }
+}
+
+static void toggle_play(app_t* a)
+{
+    if (a->eng->midi.sync_ext) {
+        ui_toast(a, "SYNC IS EXTERNAL - START FROM YOUR MIDI MASTER");
+    } else if (a->eng->playing) {
+        rx_engine_cmd_stop(a->eng);
+    } else {
+        a->eng->cue_row = (a->page == PAGE_SONG && a->song_row < a->prj->song_len) ? a->song_row : 0;
+        rx_engine_cmd_play(a->eng);
+    }
+}
+
+static void update_pattern_gen(app_t* a, input_state* in)
+{
+    const int rows = gen_is_acid(a) ? GA_COUNT : GD_COUNT;
+    if (in->pressed[BTN_B] || in->pressed[BTN_MENU] || in->pressed[BTN_SELECT]) {
+        a->dialog = DLG_NONE;
+        a->sel_used = 1;
+        return;
+    }
+    if (in->pressed[BTN_UP])    a->gen_row = (a->gen_row + rows - 1) % rows;
+    if (in->pressed[BTN_DOWN])  a->gen_row = (a->gen_row + 1) % rows;
+    if (in->pressed[BTN_LEFT])  gen_change(a, -1);
+    if (in->pressed[BTN_RIGHT]) gen_change(a, 1);
+    if (in->pressed[BTN_A])     gen_apply(a, a->gen_row != 0);
+    if (in->pressed[BTN_X])     gen_apply(a, 1);
+    if (in->pressed[BTN_Y]) {
+        if (gen_is_acid(a) && a->clip_type == 1) *cur_acid(a, acid_track_of_page(a->page)) = a->clip_acid;
+        else if (!gen_is_acid(a) && a->clip_type == 2) *cur_drum(a) = a->clip_drum;
+        ui_toast(a, "UNDONE");
+    }
+    if (in->pressed[BTN_L2] || in->pressed[BTN_R2]) {
+        /* step through patterns without leaving the generator */
+        uint8_t* sel = gen_is_acid(a) ? &a->prj->sel_acid[acid_track_of_page(a->page)] : &a->prj->sel_drum;
+        const int pi = (*sel == RX_PATTERN_NONE ? 0 : *sel);
+        *sel = (uint8_t)((pi + (in->pressed[BTN_R2] ? 1 : RX_PATTERNS - 1)) % RX_PATTERNS);
+        backup_pattern(a);
+    }
+    if (in->pressed[BTN_START]) toggle_play(a);
+}
+
 /* ------------------------------------------------------------ setup */
 enum {
-    SI_SLOT = 0, SI_LOAD, SI_SAVE, SI_NAME, SI_NEW, SI_DEMO, SI_EXPORT_WAV, SI_EXPORT_MID,
+    SI_LOAD = 0, SI_SAVE, SI_NAME, SI_NEW, SI_DEMO, SI_EXPORT_WAV, SI_EXPORT_MID,
     SI_ROUTE, SI_CH_A1, SI_CH_A2, SI_CH_DR, SI_SYNC, SI_CLOCK_OUT, SI_NOTES_OUT,
     SI_SONG_LOOP, SI_BUFFER, SI_CONFIRM, SI_QUIT, SI_COUNT
 };
 
 static const char* const setup_labels[SI_COUNT] = {
-    "PROJECT SLOT", "LOAD PROJECT", "SAVE PROJECT", "PROJECT NAME", "NEW PROJECT", "LOAD DEMO SONG",
+    "LOAD PROJECT...", "SAVE PROJECT...", "PROJECT NAME", "NEW PROJECT", "LOAD DEMO SONG",
     "EXPORT SONG TO WAV", "EXPORT SONG TO MIDI", "MIDI IN ROUTING", "ACID 1 CHANNEL", "ACID 2 CHANNEL",
     "DRUMS CHANNEL", "SYNC SOURCE", "MIDI CLOCK OUT", "MIDI NOTES OUT", "SONG LOOP", "AUDIO BUFFER",
     "CONFIRM BUTTON", "QUIT"
@@ -506,8 +747,9 @@ static void setup_value(app_t* a, int item, char* out, size_t n)
     const rx_midi_config* m = &a->eng->midi;
     out[0] = 0;
     switch (item) {
-    case SI_SLOT: snprintf(out, n, "%02d", a->slot + 1); break;
-    case SI_NAME: snprintf(out, n, "%.*s", RX_NAME_LEN - 1, a->prj->name); break;
+    case SI_LOAD:
+    case SI_SAVE: snprintf(out, n, "SLOT %02d", a->slot + 1); break;
+    case SI_NAME: snprintf(out, n, "%.*s", RX_NAME_LEN - 1, a->prj->name[0] ? a->prj->name : "(UNTITLED)"); break;
     case SI_ROUTE: snprintf(out, n, "%s", m->route_follow ? "FOLLOW PAGE" : "BY CHANNEL"); break;
     case SI_CH_A1: snprintf(out, n, "%d", m->ch_acid[0] + 1); break;
     case SI_CH_A2: snprintf(out, n, "%d", m->ch_acid[1] + 1); break;
@@ -526,7 +768,6 @@ static void setup_change(app_t* a, int item, int d)
 {
     rx_midi_config* m = &a->eng->midi;
     switch (item) {
-    case SI_SLOT: a->slot = (a->slot + d + 16) % 16; break;
     case SI_ROUTE: m->route_follow ^= 1; break;
     case SI_CH_A1: m->ch_acid[0] = (uint8_t)((m->ch_acid[0] + d + 16) % 16); break;
     case SI_CH_A2: m->ch_acid[1] = (uint8_t)((m->ch_acid[1] + d + 16) % 16); break;
@@ -561,11 +802,14 @@ static void setup_change(app_t* a, int item, int d)
 static void setup_action(app_t* a, int item)
 {
     switch (item) {
-    case SI_LOAD: a->dialog = DLG_LOAD; break;
+    case SI_LOAD:
     case SI_SAVE:
-        if (app_save_slot(a, a->slot)) ui_toast(a, "SAVED TO SLOT %02d", a->slot + 1);
-        else ui_toast(a, "SAVE FAILED");
+        app_scan_slots(a);
+        a->slot_mode = item == SI_SAVE;
+        a->slot_cursor = a->slot;
+        a->dialog = DLG_SLOTS;
         break;
+    case SI_NAME: open_keyboard(a, 0); break;
     case SI_NEW: a->dialog = DLG_NEW; break;
     case SI_DEMO: a->dialog = DLG_LOAD_DEMO; break;
     case SI_EXPORT_WAV: app_start_export(a, 0); break;
@@ -578,35 +822,13 @@ static void setup_action(app_t* a, int item)
 static void update_setup(app_t* a, input_state* in)
 {
     const int amod = in->held[BTN_A];
-    if (a->setup_item == SI_NAME) {
-        char* nm = a->prj->name;
-        int len = (int)strlen(nm);
-        if (amod && (in->pressed[BTN_UP] || in->pressed[BTN_DOWN])) {
-            static const char charset[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.";
-            const int cl = (int)sizeof(charset) - 1;
-            int c = a->name_cursor, idx = 0, i;
-            a->a_used = 1;
-            while (len < c) nm[len++] = ' ';
-            for (i = 0; i < cl; ++i) if (charset[i] == nm[c]) idx = i;
-            idx = (idx + (in->pressed[BTN_UP] ? 1 : -1) + cl) % cl;
-            nm[c] = charset[idx];
-            if (c >= len) nm[c + 1] = 0;
-            /* trim trailing spaces */
-            len = (int)strlen(nm);
-            while (len > 0 && nm[len - 1] == ' ') nm[--len] = 0;
-        } else if (!amod) {
-            if (in->pressed[BTN_LEFT])  a->name_cursor = rx_clampi(a->name_cursor - 1, 0, RX_NAME_LEN - 2);
-            if (in->pressed[BTN_RIGHT]) a->name_cursor = rx_clampi(a->name_cursor + 1, 0, RX_NAME_LEN - 2);
-        }
-    } else if (!amod || a->setup_item != SI_NAME) {
-        if (in->pressed[BTN_LEFT])  setup_change(a, a->setup_item, -1);
-        if (in->pressed[BTN_RIGHT]) setup_change(a, a->setup_item, 1);
-    }
+    if (in->pressed[BTN_LEFT])  setup_change(a, a->setup_item, -1);
+    if (in->pressed[BTN_RIGHT]) setup_change(a, a->setup_item, 1);
     if (!amod) {
         if (in->pressed[BTN_UP])   a->setup_item = (a->setup_item + SI_COUNT - 1) % SI_COUNT;
         if (in->pressed[BTN_DOWN]) a->setup_item = (a->setup_item + 1) % SI_COUNT;
     }
-    if (in->released[BTN_A] && !a->a_used && a->setup_item != SI_NAME)
+    if (in->released[BTN_A] && !a->a_used)
         setup_action(a, a->setup_item);
     if (a->setup_item < a->setup_scroll) a->setup_scroll = a->setup_item;
     if (a->setup_item > a->setup_scroll + 18) a->setup_scroll = a->setup_item - 18;
@@ -626,8 +848,11 @@ static void update_dialog(app_t* a, input_state* in)
         }
         return;
     }
+    if (a->dialog == DLG_SLOTS)   { update_slots(a, in); return; }
+    if (a->dialog == DLG_NAME)    { update_keyboard(a, in); return; }
+    if (a->dialog == DLG_PATTERN) { update_pattern_gen(a, in); return; }
     if (in->pressed[BTN_B] || in->pressed[BTN_MENU]) {
-        a->dialog = DLG_NONE;
+        a->dialog = (a->dialog == DLG_LOAD || a->dialog == DLG_OVERWRITE) ? DLG_SLOTS : DLG_NONE;
         return;
     }
     if (!in->pressed[BTN_A] && !(a->dialog == DLG_QUIT && in->pressed[BTN_START]))
@@ -651,9 +876,18 @@ static void update_dialog(app_t* a, input_state* in)
         break;
     }
     case DLG_LOAD:
-        if (app_load_slot(a, a->slot)) ui_toast(a, "LOADED SLOT %02d", a->slot + 1);
-        else ui_toast(a, "SLOT %02d IS EMPTY", a->slot + 1);
+        if (app_load_slot(a, a->slot_cursor)) {
+            a->slot = a->slot_cursor;
+            app_save_settings(a);
+            ui_toast(a, "LOADED \"%s\" (SLOT %02d)", a->prj->name, a->slot + 1);
+        } else {
+            ui_toast(a, "CANNOT LOAD SLOT %02d", a->slot_cursor + 1);
+        }
         break;
+    case DLG_OVERWRITE:
+        open_keyboard(a, 1);
+        a->a_used = 1;
+        return;
     default:
         break;
     }
@@ -688,6 +922,20 @@ void ui_update(app_t* a, input_state* in)
 
     if (in->pressed[BTN_A]) a->a_used = 0;
     if (in->pressed[BTN_SELECT]) a->sel_used = 0;
+
+    /* song mode: the pattern editors follow the song row that is playing */
+    if (a->prj->play_mode == RX_PLAY_SONG && a->eng->playing) {
+        const int row = a->eng->song_row;
+        if (row != a->follow_row && row >= 0 && row < a->prj->song_len) {
+            const rx_song_row* r = &a->prj->song[row];
+            for (i = 0; i < RX_ACID_TRACKS; ++i)
+                if (r->acid[i] != RX_PATTERN_NONE) a->prj->sel_acid[i] = r->acid[i];
+            if (r->drum != RX_PATTERN_NONE) a->prj->sel_drum = r->drum;
+            a->follow_row = row;
+        }
+    } else {
+        a->follow_row = -1;
+    }
 
     if (a->dialog != DLG_NONE) {
         update_dialog(a, in);
@@ -740,13 +988,19 @@ void ui_update(app_t* a, input_state* in)
             }
         } else if (in->pressed[BTN_R2]) {
             if (a->page == PAGE_ACID1 || a->page == PAGE_ACID2) {
-                a->clip_acid = *cur_acid(a, t); a->clip_type = 1;
+                backup_pattern(a);
                 randomize_acid(a, t);
-                ui_toast(a, "RANDOM ACID LINE (UNDO: SELECT+Y)");
+                ui_toast(a, "RANDOM %s LINE (UNDO: SELECT+Y)", rx_gen_scale_name(a->gen_acid[t].scale));
             } else if (a->page == PAGE_DRUMS) {
-                a->clip_drum = *cur_drum(a); a->clip_type = 2;
+                backup_pattern(a);
                 randomize_drums(a);
-                ui_toast(a, "RANDOM GROOVE (UNDO: SELECT+Y)");
+                ui_toast(a, "RANDOM %s GROOVE (UNDO: SELECT+Y)", rx_gen_groove_name(a->gen_style));
+            }
+        } else if (in->pressed[BTN_L2]) {
+            if (a->page == PAGE_ACID1 || a->page == PAGE_ACID2 || a->page == PAGE_DRUMS) {
+                backup_pattern(a);
+                a->gen_row = 0;
+                a->dialog = DLG_PATTERN;
             }
         } else {
             used = 0;
@@ -764,31 +1018,32 @@ void ui_update(app_t* a, input_state* in)
     }
 
     /* ---- transport */
-    if (in->pressed[BTN_START]) {
-        if (a->eng->midi.sync_ext) {
-            ui_toast(a, "SYNC IS EXTERNAL - START FROM YOUR MIDI MASTER");
-        } else if (a->eng->playing) {
-            rx_engine_cmd_stop(a->eng);
-        } else {
-            a->eng->cue_row = (a->page == PAGE_SONG && a->song_row < a->prj->song_len) ? a->song_row : 0;
-            rx_engine_cmd_play(a->eng);
-        }
-    }
+    if (in->pressed[BTN_START])
+        toggle_play(a);
 
     /* ---- pages */
     if (in->pressed[BTN_L1]) { a->page = (a->page + PAGE_COUNT - 1) % PAGE_COUNT; page_changed(a); }
     if (in->pressed[BTN_R1]) { a->page = (a->page + 1) % PAGE_COUNT; page_changed(a); }
 
-    /* ---- pattern select */
-    if ((a->page == PAGE_ACID1 || a->page == PAGE_ACID2) && (in->pressed[BTN_L2] || in->pressed[BTN_R2])) {
-        int pi = a->prj->sel_acid[t] == RX_PATTERN_NONE ? 0 : a->prj->sel_acid[t];
+    /* ---- pattern select
+     * PATTERN mode: choose the pattern that plays (switches at the bar).
+     * SONG mode while playing: the song row decides what plays, so L2/R2
+     * reassigns the pattern of the row that is playing now (takes effect
+     * at the next bar) instead of being silently ignored. */
+    if ((a->page == PAGE_ACID1 || a->page == PAGE_ACID2 || a->page == PAGE_DRUMS) &&
+        (in->pressed[BTN_L2] || in->pressed[BTN_R2])) {
+        const int drums = a->page == PAGE_DRUMS;
+        uint8_t* sel = drums ? &a->prj->sel_drum : &a->prj->sel_acid[t];
+        int pi = *sel == RX_PATTERN_NONE ? 0 : *sel;
         pi = (pi + (in->pressed[BTN_R2] ? 1 : RX_PATTERNS - 1)) % RX_PATTERNS;
-        a->prj->sel_acid[t] = (uint8_t)pi;
-    }
-    if (a->page == PAGE_DRUMS && (in->pressed[BTN_L2] || in->pressed[BTN_R2])) {
-        int pi = a->prj->sel_drum == RX_PATTERN_NONE ? 0 : a->prj->sel_drum;
-        pi = (pi + (in->pressed[BTN_R2] ? 1 : RX_PATTERNS - 1)) % RX_PATTERNS;
-        a->prj->sel_drum = (uint8_t)pi;
+        *sel = (uint8_t)pi;
+        if (a->prj->play_mode == RX_PLAY_SONG && a->eng->playing) {
+            const int row = rx_clampi(a->eng->song_row, 0, a->prj->song_len - 1);
+            if (drums) a->prj->song[row].drum = (uint8_t)pi;
+            else a->prj->song[row].acid[t] = (uint8_t)pi;
+            a->follow_row = row;
+            ui_toast(a, "SONG ROW %02d -> PATTERN %02d (NEXT BAR)", row + 1, pi + 1);
+        }
     }
 
     switch (a->page) {
@@ -1304,9 +1559,6 @@ static void draw_setup(app_t* a)
         gfx_text(10, y + 2, FONT_BIG, sel ? C_WHITE : C_TEXT, setup_labels[it]);
         setup_value(a, it, buf, sizeof(buf));
         gfx_text(232, y + 2, FONT_BIG, sel ? C_YELLOW : C_PURPLE, buf);
-        if (it == SI_NAME && sel) {
-            gfx_fill(232 + a->name_cursor * 8, y + 16, 8, 2, C_YELLOW);
-        }
     }
 
     /* right panel: MIDI + about */
@@ -1341,12 +1593,166 @@ static void draw_setup(app_t* a)
 }
 
 /* ------------------------------------------------------------ dialogs */
+static void draw_slots(app_t* a)
+{
+    const int x = 70, y = 40, w = 500, h = 404;
+    char buf[96];
+    int i;
+    gfx_fill(x, y, w, h, C_PANEL2);
+    gfx_rect(x, y, w, h, a->slot_mode ? C_GREEN : C_CYAN);
+    gfx_text(x + 12, y + 8, FONT_BIG, a->slot_mode ? C_GREEN : C_CYAN,
+             a->slot_mode ? "SAVE PROJECT - CHOOSE A SLOT" : "LOAD PROJECT - CHOOSE A SLOT");
+    for (i = 0; i < RX_SLOTS; ++i) {
+        const slot_info* si = &a->slots[i];
+        const int ry = y + 32 + i * 20;
+        const int sel = i == a->slot_cursor;
+        gfx_fill(x + 8, ry, w - 16, 19, sel ? C_GRID2 : (i % 2 ? C_PANEL : C_BG));
+        snprintf(buf, sizeof(buf), "%02d", i + 1);
+        gfx_text(x + 14, ry + 2, FONT_BIG, i == a->slot ? C_YELLOW : C_DIM, buf);
+        if (si->used) {
+            gfx_text(x + 48, ry + 2, FONT_BIG, sel ? C_WHITE : C_TEXT, si->name[0] ? si->name : "(UNTITLED)");
+            snprintf(buf, sizeof(buf), "%5.1f BPM", si->bpm);
+            gfx_text(x + 190, ry + 4, FONT_SMALL, C_DIM, buf);
+            if (si->mtime) {
+                const time_t tt = (time_t)si->mtime;
+                struct tm tmv;
+                localtime_r(&tt, &tmv);
+                strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tmv);
+                gfx_text(x + 290, ry + 4, FONT_SMALL, C_DIM, buf);
+            }
+        } else {
+            gfx_text(x + 48, ry + 2, FONT_BIG, sel ? C_DIM : C_GRID2, "-- EMPTY --");
+        }
+        if (sel) gfx_rect(x + 8, ry, w - 16, 19, a->slot_mode ? C_GREEN : C_CYAN);
+    }
+    gfx_text_center(x + w / 2, y + h - 40, FONT_SMALL, C_DIM,
+                    a->slot_mode ? "Then type a name for the project." : "Yellow number = slot in use now.");
+    gfx_text_center(x + w / 2, y + h - 22, FONT_BIG, C_YELLOW,
+                    a->slot_mode ? "A: SAVE HERE   B: BACK" : "A: LOAD   B: BACK");
+}
+
+static void draw_keyboard(app_t* a)
+{
+    const int x = 100, y = 90, w = 440, h = 300;
+    const int cw = 40, chh = 30, gx = x + 20, gy = y + 92;
+    char buf[96];
+    int r, c;
+    gfx_fill(x, y, w, h, C_PANEL2);
+    gfx_rect(x, y, w, h, C_YELLOW);
+    if (a->kb_purpose == 1)
+        snprintf(buf, sizeof(buf), "SAVE TO SLOT %02d - PROJECT NAME", a->slot_cursor + 1);
+    else
+        snprintf(buf, sizeof(buf), "PROJECT NAME");
+    gfx_text(x + 12, y + 8, FONT_BIG, C_YELLOW, buf);
+
+    /* text field */
+    gfx_fill(x + 20, y + 40, w - 40, 30, C_BG);
+    gfx_rect(x + 20, y + 40, w - 40, 30, C_GRID2);
+    {
+        const int tw = gfx_text(x + 30, y + 47, FONT_BIG, C_WHITE, a->kb_buf);
+        if ((a->frame / 12) % 2 == 0 && (int)strlen(a->kb_buf) < RX_NAME_LEN - 1)
+            gfx_fill(x + 30 + tw, y + 61, 8, 2, C_YELLOW);
+        snprintf(buf, sizeof(buf), "%d/%d", (int)strlen(a->kb_buf), RX_NAME_LEN - 1);
+        gfx_text(x + w - 64, y + 50, FONT_SMALL, C_DIM, buf);
+    }
+
+    for (r = 0; r < KB_ROWS - 1; ++r) {
+        for (c = 0; c < KB_COLS; ++c) {
+            const int sel = r == a->kb_row && c == a->kb_col;
+            const char ch[2] = { kb_chars[r][c], 0 };
+            gfx_fill(gx + c * cw, gy + r * chh, cw - 4, chh - 4, sel ? C_YELLOW : C_PANEL);
+            gfx_text_center(gx + c * cw + (cw - 4) / 2, gy + r * chh + 5, FONT_BIG, sel ? C_BG : C_TEXT, ch);
+        }
+    }
+    for (c = 0; c < 3; ++c) {
+        const int bw = (KB_COLS * cw) / 3;
+        const int sel = a->kb_row == KB_ROWS - 1 && a->kb_col == c;
+        const int by = gy + (KB_ROWS - 1) * chh;
+        gfx_fill(gx + c * bw, by, bw - 4, chh - 4, sel ? C_YELLOW : (c == 2 ? 0x123322 : C_PANEL));
+        gfx_text_center(gx + c * bw + (bw - 4) / 2, by + 5, FONT_BIG, sel ? C_BG : (c == 2 ? C_GREEN : C_TEXT), kb_actions[c]);
+    }
+    gfx_text_center(x + w / 2, y + h - 20, FONT_SMALL, C_DIM,
+                    "A TYPE  B DELETE  X SPACE  START OK  SELECT/MENU CANCEL");
+}
+
+static void draw_pattern_gen(app_t* a)
+{
+    const int x = 110, y = 66, w = 420, h = 360;
+    const int acid = gen_is_acid(a);
+    const int t = acid_track_of_page(a->page);
+    const int rows = acid ? GA_COUNT : GD_COUNT;
+    const gfx_color col = acid ? (t == 0 ? C_RED : C_CYAN) : C_ORANGE;
+    char buf[96];
+    int i, s;
+    gfx_fill(x, y, w, h, C_PANEL2);
+    gfx_rect(x, y, w, h, col);
+    snprintf(buf, sizeof(buf), "%s PATTERN %02d - PRESETS & RANDOM",
+             acid ? (t == 0 ? "ACID 1" : "ACID 2") : "DRUMS",
+             (acid ? (a->prj->sel_acid[t] == RX_PATTERN_NONE ? 0 : a->prj->sel_acid[t])
+                   : (a->prj->sel_drum == RX_PATTERN_NONE ? 0 : a->prj->sel_drum)) + 1);
+    gfx_text(x + 12, y + 8, FONT_BIG, col, buf);
+
+    for (i = 0; i < rows; ++i) {
+        const int ry = y + 34 + i * 22 + (i > 0 ? 16 : 0);
+        const int sel = i == a->gen_row;
+        if (i == 1) gfx_text(x + 16, ry - 15, FONT_SMALL, C_DIM, acid ? "RANDOM ACID LINE" : "RANDOM GROOVE");
+        gfx_fill(x + 8, ry, w - 16, 20, sel ? C_GRID2 : C_PANEL);
+        gfx_text(x + 16, ry + 2, FONT_BIG, sel ? C_WHITE : C_TEXT, acid ? ga_labels[i] : gd_labels[i]);
+        gen_value_str(a, i, buf, sizeof(buf));
+        gfx_text(x + 170, ry + 2, FONT_BIG, sel ? C_YELLOW : col, buf);
+        if (sel) gfx_text(x + w - 40, ry + 2, FONT_BIG, C_DIM, "<>");
+    }
+
+    /* preview of the pattern being edited */
+    {
+        const int py = y + 34 + rows * 22 + 26;
+        if (acid) {
+            const rx_acid_pattern* p = cur_acid(a, t);
+            int lo = 127, hi = 0;
+            for (s = 0; s < RX_STEPS; ++s) {
+                if (!(p->step[s].flags & RX_STEP_GATE)) continue;
+                if (p->step[s].note < lo) lo = p->step[s].note;
+                if (p->step[s].note > hi) hi = p->step[s].note;
+            }
+            if (hi < lo) { lo = 36; hi = 48; }
+            if (hi - lo < 12) hi = lo + 12;
+            for (s = 0; s < RX_STEPS; ++s) {
+                const rx_acid_step* st = &p->step[s];
+                const int sx = x + 16 + s * 24;
+                gfx_fill(sx, py, 22, 60, s < p->length ? C_BG : C_PANEL);
+                if (st->flags & RX_STEP_GATE) {
+                    const int ny = py + 54 - (st->note - lo) * 50 / (hi - lo);
+                    gfx_fill(sx + 2, ny, (st->flags & RX_STEP_SLIDE) ? 22 : 18, 5,
+                             (st->flags & RX_STEP_ACCENT) ? C_WHITE : col);
+                }
+            }
+        } else {
+            const rx_drum_pattern* p = cur_drum(a);
+            int v;
+            for (v = 0; v < RX_DRUM_VOICES; ++v) {
+                for (s = 0; s < RX_STEPS; ++s) {
+                    const int sx = x + 16 + s * 24, sy = py + v * 6;
+                    const uint8_t st = p->step[v][s];
+                    gfx_fill(sx, sy, 22, 5, st == RX_DRUM_ACCENT ? C_WHITE : st ? col : (s % 4 == 0 ? C_GRID2 : C_GRID));
+                }
+            }
+        }
+    }
+    gfx_text_center(x + w / 2, y + h - 38, FONT_SMALL, C_DIM,
+                    "A: LOAD PRESET / ROLL RANDOM   X: ROLL AGAIN   Y: UNDO");
+    gfx_text_center(x + w / 2, y + h - 22, FONT_SMALL, C_DIM,
+                    "L/R VALUE  L2/R2 PATTERN  START PLAY  B CLOSE");
+}
+
 static void draw_dialog(app_t* a)
 {
     const char* title = "";
     const char* line = "A: YES     B: NO";
     char buf[96];
     gfx_fill_a(0, 0, GFX_W, GFX_H, C_BG, 170);
+    if (a->dialog == DLG_SLOTS)   { draw_slots(a); return; }
+    if (a->dialog == DLG_NAME)    { draw_keyboard(a); return; }
+    if (a->dialog == DLG_PATTERN) { draw_pattern_gen(a); return; }
     gfx_fill(120, 170, 400, 130, C_PANEL2);
     gfx_rect(120, 170, 400, 130, C_RED);
     switch (a->dialog) {
@@ -1354,7 +1760,13 @@ static void draw_dialog(app_t* a)
     case DLG_NEW: title = "START A NEW EMPTY PROJECT?"; break;
     case DLG_LOAD_DEMO: title = "LOAD THE DEMO SONG?"; break;
     case DLG_LOAD:
-        snprintf(buf, sizeof(buf), "LOAD SLOT %02d? (UNSAVED WORK IS LOST)", a->slot + 1);
+        snprintf(buf, sizeof(buf), "LOAD \"%s\" FROM SLOT %02d?",
+                 a->slots[a->slot_cursor].name[0] ? a->slots[a->slot_cursor].name : "UNTITLED", a->slot_cursor + 1);
+        title = buf;
+        break;
+    case DLG_OVERWRITE:
+        snprintf(buf, sizeof(buf), "OVERWRITE \"%s\" IN SLOT %02d?",
+                 a->slots[a->slot_cursor].name[0] ? a->slots[a->slot_cursor].name : "UNTITLED", a->slot_cursor + 1);
         title = buf;
         break;
     case DLG_EXPORT: {
@@ -1367,7 +1779,9 @@ static void draw_dialog(app_t* a)
     }
     gfx_text_center(320, 196, FONT_BIG, C_WHITE, title);
     if (a->dialog == DLG_NEW || a->dialog == DLG_LOAD_DEMO || a->dialog == DLG_LOAD)
-        gfx_text_center(320, 222, FONT_SMALL, C_DIM, "The current project is autosaved on quit only.");
+        gfx_text_center(320, 222, FONT_SMALL, C_DIM, "Unsaved changes to the current project are lost.");
+    if (a->dialog == DLG_OVERWRITE)
+        gfx_text_center(320, 222, FONT_SMALL, C_DIM, "The project stored in this slot is replaced.");
     gfx_text_center(320, 262, FONT_BIG, C_YELLOW, line);
 }
 
@@ -1413,11 +1827,11 @@ void ui_draw(app_t* a)
     if (a->page == PAGE_ACID1 || a->page == PAGE_ACID2) {
         const int tt = acid_track_of_page(a->page);
         draw_footer(a, a->acid_view[tt] == 0
-            ? "UP/DN NOTE  A GATE  A+UP/DN OCT  X ACC  Y SLIDE  B CLR  L2/R2 PATTERN  SEL VIEW"
+            ? "UP/DN NOTE  A GATE  X ACC  Y SLIDE  L2/R2 PAT  SEL+L2 PRESET/RANDOM  SEL VIEW"
             : "DIR SELECT  A+UP/DN FINE  A+L/R COARSE  X/Y PREVIEW  L2/R2 PATTERN  SEL VIEW");
     } else if (a->page == PAGE_DRUMS) {
         draw_footer(a, a->drum_view == 0
-            ? "A ON/OFF  X ACC  Y FLAM  A+L/R LEN  L2/R2 PAT  SEL+L1/R1 KIT  SEL+R2 RANDOM"
+            ? "A ON/OFF  X ACC  Y FLAM  L2/R2 PAT  SEL+L2 PRESET/RANDOM  SEL+R2 ROLL  SEL+L1/R1 KIT"
             : "DIR SELECT  A+UP/DN FINE  A+L/R COARSE  A/X AUDITION  SEL+L1/R1 KIT  SEL VIEW");
     } else {
         draw_footer(a, hints[a->page]);

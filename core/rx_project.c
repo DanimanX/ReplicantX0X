@@ -2,12 +2,13 @@
  * ReplicantX0X - portable DSP core
  * rx_project.c : defaults, factory demo content and validation.
  *
- * The eight acid lines are the factory patterns of Replicant303.
+ * The factory acid lines and grooves live in rx_gen.c.
  *
  * Copyright (c) 2026 Daniel Rojas Grasset (DanimanX) - MIT License
  */
 #include "rx_project.h"
 #include "rx_acid.h"
+#include "rx_gen.h"
 #include <string.h>
 
 void rx_acid_pattern_clear(rx_acid_pattern* pat)
@@ -116,119 +117,21 @@ void rx_project_init(rx_project* p)
 }
 
 /* ------------------------------------------------------------ demo */
-typedef struct {
-    int notes[16];
-    const char* acc;   /* 'x' = accent  */
-    const char* sld;   /* 'x' = slide   */
-    const char* gate;  /* '.' = rest    */
-} acid_line;
-
-static const acid_line acid1_lines[8] = {
-    /* Replicant303 factory lines (Amber Line .. Last Replicant) */
-    { { 36,36,48,36,39,36,43,36,36,48,36,39,36,43,36,36 },
-      ".x....x...x.....", "....x...x.......", "xxx.xxxxxxx.xxxx" },
-    { { 24,24,36,24,27,24,31,24,24,36,24,27,31,24,24,24 },
-      ".x...x...x...x..", "..x.......x.....", "xxxxxxx.xxxxxxx." },
-    { { 36,48,36,43,36,48,39,36,36,43,48,36,39,36,43,36 },
-      ".x.x.x.x.x.x.x.x", "..x...x...x...x.", "xxxxxxxxxxxxxxxx" },
-    { { 24,36,24,31,24,36,27,24,31,36,24,27,24,31,36,24 },
-      "x...x...x...x...", ".x...x...x...x..", "xxxxxx.xxxxxxx.x" },
-    { { 36,36,39,36,43,36,46,43,36,36,39,43,36,36,31,36 },
-      "...x...x...x...x", "....x.......x...", "x.xxxxxxx.xxxxxx" },
-    { { 48,36,48,39,48,43,48,36,46,36,46,39,43,39,36,36 },
-      "x.x...x.x...x.x.", "..x...x...x...x.", "xxxx.xxxxxxx.xxx" },
-    { { 24,27,24,36,24,31,27,24,36,24,27,31,24,27,24,24 },
-      ".x...x...x...x..", "...x...x...x...x", "xx.xxxxxxx.xxxxx" },
-    { { 36,31,36,43,36,31,39,36,36,31,36,43,46,43,39,36 },
-      "x..x..x..x..x..x", ".x...x...x...x..", "xxxxxxx.xxxxxx.x" },
-};
-
-static const acid_line acid2_lines[4] = {
-    { { 60,67,72,67,63,67,70,67,60,67,72,67,63,67,75,67 },
-      "x.......x.......", "........x.......", "x.xx.xx.x.xx.xx." },
-    { { 72,72,70,67,63,63,67,70,72,72,75,72,70,67,63,60 },
-      "x...x...x...x...", ".x.x...x.x.x...x", "xx.xxx.xxx.xxxxx" },
-    { { 48,60,48,58,48,55,48,51,48,60,48,58,48,55,51,53 },
-      "x..x..x..x..x..x", "........x.......", "xxxxxxxxxxxxxxxx" },
-    { { 67,67,67,70,72,72,70,67,63,63,63,67,70,70,72,75 },
-      "x.......x.......", "..x.x.x...x.x.x.", "x.xxxxxxx.xxxxxx" },
-};
-
-static void load_acid_line(rx_acid_pattern* pat, const acid_line* l)
-{
-    int i;
-    rx_acid_pattern_clear(pat);
-    for (i = 0; i < 16; ++i) {
-        uint8_t f = 0;
-        if (l->gate[i] != '.') f |= RX_STEP_GATE;
-        if (l->acc[i] == 'x')  f |= RX_STEP_ACCENT;
-        if (l->sld[i] == 'x')  f |= RX_STEP_SLIDE;
-        pat->step[i].note = (uint8_t)l->notes[i];
-        pat->step[i].flags = f;
-    }
-}
-
-typedef struct {
-    int voice;
-    const char* steps; /* '.' off, 'x' on, 'X' accent, 'f' flam */
-} drum_row;
-
-static void load_drum_rows(rx_drum_pattern* pat, const drum_row* rows, int n)
-{
-    int r, i;
-    rx_drum_pattern_clear(pat);
-    for (r = 0; r < n; ++r) {
-        for (i = 0; i < 16 && rows[r].steps[i]; ++i) {
-            const char c = rows[r].steps[i];
-            pat->step[rows[r].voice][i] = c == 'x' ? RX_DRUM_ON : c == 'X' ? RX_DRUM_ACCENT
-                                        : c == 'f' ? RX_DRUM_FLAM : RX_DRUM_OFF;
-        }
-    }
-}
-
 void rx_project_load_demo(rx_project* p)
 {
-    static const drum_row g0[] = {   /* Four Floor */
-        { RX_BD, "X...x...X...x..." }, { RX_CH, "..x...x...x...x." }, { RX_CP, "....X.......X..." } };
-    static const drum_row g1[] = {   /* Classic House (Replicant909 preset 1) */
-        { RX_BD, "X...x...X...x..." }, { RX_CP, "....X.......X..." }, { RX_OH, "..X...X...X...X." },
-        { RX_CH, "xx.xxx.xxx.xxx.x" }, { RX_RS, "...x.......x...." } };
-    static const drum_row g2[] = {   /* Detroit */
-        { RX_BD, "X...X...X...X..." }, { RX_SD, "....x.......x..x" }, { RX_CH, "x.x.x.x.x.x.x.x." },
-        { RX_OH, "..x...x...x...x." }, { RX_RC, "x...x...x...x..." } };
-    static const drum_row g3[] = {   /* Hard Techno */
-        { RX_BD, "X...X...X...X..x" }, { RX_CH, "xXx.xXx.xXx.xXx." }, { RX_OH, "..X...X...X...X." },
-        { RX_CP, "....X.......X..." }, { RX_LT, "......x.......x." }, { RX_RS, ".x.....x.x......" } };
-    static const drum_row g4[] = {   /* Acid Jack */
-        { RX_BD, "X...x..xX...x..." }, { RX_SD, "....x..f....x..." }, { RX_CH, "XxXxXxXxXxXxXxXx" },
-        { RX_CP, "....X.......X..." } };
-    static const drum_row g5[] = {   /* Breaks */
-        { RX_BD, "X.x.......X.x..." }, { RX_SD, "....X..x.x..X..." }, { RX_CH, "x.x.x.x.x.x.x.x." },
-        { RX_OH, "..............X." } };
-    static const drum_row g6[] = {   /* Electro */
-        { RX_BD, "X......X..X....." }, { RX_SD, "....X.......X..." }, { RX_CH, "xxXxxxXxxxXxxxXx" },
-        { RX_CP, "............X..." }, { RX_CC, "X..............." } };
-    static const drum_row g7[] = {   /* Fill */
-        { RX_BD, "X...X...X...X.XX" }, { RX_SD, "....x...x.x.fXXX" }, { RX_LT, "........x...x..." },
-        { RX_MT, "......x...x....." }, { RX_HT, ".....x...x......" }, { RX_CH, "x.x.x.x.x.x....." } };
     int i;
 
     rx_project_init(p);
     memcpy(p->name, "REPLICANT DEMO\0\0", RX_NAME_LEN);
 
+    /* acid presets 0..7 = ACID 1 lines, 8..11 = ACID 2 counter lines,
+     * drum presets 0..7 = demo grooves (see rx_gen.c) */
     for (i = 0; i < 8; ++i)
-        load_acid_line(&p->acid_pat[0][i], &acid1_lines[i]);
+        rx_gen_acid_preset(&p->acid_pat[0][i], i, 0);
     for (i = 0; i < 4; ++i)
-        load_acid_line(&p->acid_pat[1][i], &acid2_lines[i]);
-
-    load_drum_rows(&p->drum_pat[0], g0, 3);
-    load_drum_rows(&p->drum_pat[1], g1, 5);
-    load_drum_rows(&p->drum_pat[2], g2, 5);
-    load_drum_rows(&p->drum_pat[3], g3, 6);
-    load_drum_rows(&p->drum_pat[4], g4, 4);
-    load_drum_rows(&p->drum_pat[5], g5, 4);
-    load_drum_rows(&p->drum_pat[6], g6, 5);
-    load_drum_rows(&p->drum_pat[7], g7, 6);
+        rx_gen_acid_preset(&p->acid_pat[1][i], 8 + i, 0);
+    for (i = 0; i < 8; ++i)
+        rx_gen_drum_preset(&p->drum_pat[i], i);
 
     p->drum_param[RX_CP][RX_DP_DELAY] = 30;
     p->drum_param[RX_RS][RX_DP_DELAY] = 40;

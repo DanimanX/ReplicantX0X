@@ -5,6 +5,7 @@
  */
 #include "../core/rx_engine.h"
 #include "../core/rx_midi.h"
+#include "../core/rx_gen.h"
 #include "../io/rx_io.h"
 
 #include <stdio.h>
@@ -279,6 +280,104 @@ static void test_io(void)
            (unsigned)sizeof(rx_project), (unsigned)sizeof(rx_engine));
 }
 
+static void test_generators(void)
+{
+    static rx_project a;
+    uint32_t seed = 1234;
+    int i, s, v, bad = 0, gates = 0, slides_ok = 1, root_first = 1, hits = 0, sparse = 0, busy = 0;
+    rx_acid_gen g;
+
+    for (i = 0; i < rx_gen_acid_preset_count(); ++i) {
+        rx_acid_pattern pat;
+        rx_gen_acid_preset(&pat, i, 11);
+        for (s = 0; s < RX_STEPS; ++s)
+            if (pat.step[s].note < RX_ACID_NOTE_MIN || pat.step[s].note > RX_ACID_NOTE_MAX) bad++;
+        if (!rx_gen_acid_preset_name(i)[0]) bad++;
+    }
+    CHECK(bad == 0 && rx_gen_acid_preset_count() >= 16, "acid presets in range and named");
+
+    for (i = 0; i < rx_gen_drum_preset_count(); ++i) {
+        rx_drum_pattern dp;
+        int n = 0;
+        rx_gen_drum_preset(&dp, i);
+        for (v = 0; v < RX_DRUM_VOICES; ++v)
+            for (s = 0; s < RX_STEPS; ++s) n += dp.step[v][s] != 0;
+        if (n == 0 || dp.length != RX_STEPS) bad++;
+    }
+    CHECK(bad == 0 && rx_gen_drum_preset_count() >= 24, "drum presets load and are not empty");
+
+    for (i = 0; i < 200; ++i) {
+        rx_acid_pattern pat;
+        rx_acid_pattern_clear(&pat);
+        rx_gen_acid_defaults(&g, i & 1);
+        g.key = i % 12;
+        g.scale = i % RX_SCALE_COUNT;
+        rx_gen_acid_random(&pat, &g, &seed);
+        if (!(pat.step[0].flags & RX_STEP_GATE) || pat.step[0].note != g.base + g.key) root_first = 0;
+        for (s = 0; s < RX_STEPS; ++s) {
+            if (pat.step[s].note < RX_ACID_NOTE_MIN || pat.step[s].note > RX_ACID_NOTE_MAX) bad++;
+            if (pat.step[s].flags & RX_STEP_GATE) gates++;
+            if ((pat.step[s].flags & RX_STEP_SLIDE) && !(pat.step[(s + 1) % RX_STEPS].flags & RX_STEP_GATE))
+                slides_ok = 0;
+        }
+    }
+    CHECK(bad == 0, "random acid notes in range");
+    CHECK(root_first, "random acid line starts on the root");
+    CHECK(slides_ok, "random acid slides always lead into a note");
+    CHECK(gates > 200 * 8 && gates < 200 * 16, "random acid density is plausible");
+
+    for (i = 0; i < 100; ++i) {
+        rx_drum_pattern dp;
+        rx_drum_pattern_clear(&dp);
+        rx_gen_drum_random(&dp, i % RX_GROOVE_COUNT, 50, &seed);
+        if (!dp.step[RX_BD][0]) bad++;
+        for (s = 0; s < RX_STEPS; ++s) {
+            if (dp.step[RX_OH][s] && dp.step[RX_CH][s]) bad++;
+            for (v = 0; v < RX_DRUM_VOICES; ++v) hits += dp.step[v][s] != 0;
+        }
+        rx_gen_drum_random(&dp, i % RX_GROOVE_COUNT, 0, &seed);
+        for (v = 0; v < RX_DRUM_VOICES; ++v) for (s = 0; s < RX_STEPS; ++s) sparse += dp.step[v][s] != 0;
+        rx_gen_drum_random(&dp, i % RX_GROOVE_COUNT, 100, &seed);
+        for (v = 0; v < RX_DRUM_VOICES; ++v) for (s = 0; s < RX_STEPS; ++s) busy += dp.step[v][s] != 0;
+    }
+    CHECK(bad == 0 && hits > 100 * 10, "random grooves: kick on 1, OH chokes CH");
+    CHECK(sparse < busy, "groove density control works");
+
+    /* demo still built from the library */
+    rx_project_load_demo(&a);
+    {
+        rx_acid_pattern pat;
+        rx_drum_pattern dp;
+        rx_gen_acid_preset(&pat, 9, 0);
+        rx_gen_drum_preset(&dp, 7);
+        CHECK(memcmp(&pat, &a.acid_pat[1][1], sizeof(pat)) == 0 &&
+              memcmp(&dp, &a.drum_pat[7], sizeof(dp)) == 0, "demo patterns come from the preset library");
+    }
+}
+
+static void test_song_mode_switch(void)
+{
+    int i;
+    rx_project_load_demo(&prj);
+    prj.play_mode = RX_PLAY_PATTERN;
+    prj.sel_drum = 5;
+    rx_engine_init(&eng, SR, &prj, dly, DLY);
+    eng.cue_row = 0;
+    rx_engine_cmd_play(&eng);
+    for (i = 0; i < 40; ++i) rx_engine_render(&eng, buf, 256);
+    CHECK(eng.playing && eng.play_drum == 5, "pattern mode plays the selected pattern");
+    /* switch to SONG while playing: next bar starts the song at the cue row */
+    prj.play_mode = RX_PLAY_SONG;
+    for (i = 0; i < (int)(2.2 * SR / 256); ++i) rx_engine_render(&eng, buf, 256);
+    CHECK(eng.song_row == 0 && eng.play_drum == prj.song[0].drum, "live PATTERN->SONG starts the song at row 1");
+    /* editing the playing song row takes effect at the next bar */
+    prj.song[eng.song_row].drum = 9;
+    for (i = 0; i < (int)(2.2 * SR / 256); ++i) rx_engine_render(&eng, buf, 256);
+    CHECK(eng.play_drum == 9 || eng.song_row != 0, "song row edit follows on the next bar");
+    rx_engine_cmd_stop(&eng);
+    rx_engine_render(&eng, buf, 256);
+}
+
 int main(void)
 {
     test_parser();
@@ -293,6 +392,8 @@ int main(void)
     test_kit_switch_live();
     test_kit_io();
     test_io();
+    test_generators();
+    test_song_mode_switch();
     printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL TESTS PASSED", failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;
 }

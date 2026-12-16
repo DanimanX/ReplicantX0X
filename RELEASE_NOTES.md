@@ -1,3 +1,22 @@
+# ReplicantX0X 0.0.3
+
+## What's new in 0.0.3
+
+- **Named saves**: SETUP → SAVE PROJECT opens a browser of the 16 slots
+  (name, BPM, date), asks before overwriting and then an on-screen keyboard to
+  name the project. LOAD PROJECT uses the same browser. PROJECT NAME renames
+  with the keyboard (the old "hold A + up/down per character" editor is gone).
+- **Song mode fix**: selecting a pattern with L2/R2 while the song plays was
+  ignored (the song row kept playing its pattern). It now reassigns the
+  pattern of the playing row (next bar) and the editors follow the song rows.
+  Switching PATTERN → SONG while playing starts the song cleanly.
+- **Pattern presets & random generator** (SELECT + L2 on ACID / DRUMS):
+  16 acid line presets, 24 drum groove presets, a random acid line generator
+  (key, 7 scales, density, accents, slides, octave jumps) and a random groove
+  generator (7 styles + density). SELECT + R2 rolls with the last settings.
+- New portable core module `rx_gen` (no heap, own RNG); the demo song is now
+  built from the preset library (byte-identical to 0.0.2). 90 self-tests.
+
 # ReplicantX0X 0.0.2
 
 Second public release: adds selectable TR-707 and TR-808 drum kits alongside

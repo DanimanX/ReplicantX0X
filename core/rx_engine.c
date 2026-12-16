@@ -218,7 +218,12 @@ static void do_step(rx_engine* e)
     /* bar boundary: switch patterns / advance song */
     if (bar_step == 0) {
         if (k > 0) {
-            if (p->play_mode == RX_PLAY_SONG) {
+            if (p->play_mode == RX_PLAY_SONG && e->last_mode != RX_PLAY_SONG) {
+                /* switched PATTERN -> SONG while playing: start the song cleanly */
+                e->song_row = e->cue_row < p->song_len ? e->cue_row : 0;
+                e->song_rep = 0;
+                load_song_row(e);
+            } else if (p->play_mode == RX_PLAY_SONG) {
                 e->song_rep++;
                 if (e->song_rep >= rx_clampi(p->song[e->song_row].repeat, 1, 16)) {
                     e->song_rep = 0;
@@ -242,6 +247,7 @@ static void do_step(rx_engine* e)
                 e->play_drum = p->sel_drum;
             }
         }
+        e->last_mode = p->play_mode;
         for (t = 0; t < RX_ACID_TRACKS; ++t)
             e->acid_step[t] = 0;
         e->drum_step = 0;
@@ -335,6 +341,7 @@ static void seek_steps(rx_engine* e, int steps)
     e->next_step_tick = e->pos_ticks;
     e->last_step_tick = e->pos_ticks;
     e->next_clock = (double)(int)e->pos_ticks;
+    e->last_mode = p->play_mode;
 
     if (p->play_mode == RX_PLAY_SONG) {
         int row = e->cue_row, rep = 0;

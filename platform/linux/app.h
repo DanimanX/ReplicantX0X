@@ -9,14 +9,26 @@
 
 #include <SDL.h>
 #include "../../core/rx_engine.h"
+#include "../../core/rx_gen.h"
 #include "midi_linux.h"
 #include "input.h"
 
-#define RX_VERSION "0.0.2"
+#define RX_VERSION "0.0.3"
 
 enum { PAGE_SONG = 0, PAGE_ACID1, PAGE_ACID2, PAGE_DRUMS, PAGE_MIXER, PAGE_SETUP, PAGE_COUNT };
 
-enum { DLG_NONE = 0, DLG_QUIT, DLG_NEW, DLG_LOAD_DEMO, DLG_EXPORT, DLG_LOAD };
+enum { DLG_NONE = 0, DLG_QUIT, DLG_NEW, DLG_LOAD_DEMO, DLG_EXPORT, DLG_LOAD,
+       DLG_SLOTS, DLG_NAME, DLG_OVERWRITE, DLG_PATTERN };
+
+#define RX_SLOTS 16
+
+/* what a project slot on disk holds (for the load / save browser) */
+typedef struct {
+    int   used;
+    char  name[RX_NAME_LEN];
+    float bpm;
+    long  mtime;
+} slot_info;
 
 typedef struct {
     rx_engine*  eng;
@@ -43,13 +55,29 @@ typedef struct {
     int   drum_prow, drum_pcol;
     int   song_row, song_col, song_scroll;
     int   mix_col, mix_row, master_item;
-    int   setup_item, setup_scroll, name_cursor;
+    int   setup_item, setup_scroll;
 
     int   a_used, sel_used;
 
     int   clip_type; /* 0 none, 1 acid, 2 drum */
     rx_acid_pattern clip_acid;
     rx_drum_pattern clip_drum;
+
+    /* load / save browser + name keyboard */
+    slot_info slots[RX_SLOTS];
+    int    slot_mode;      /* 0 load, 1 save */
+    int    slot_cursor;
+    int    kb_row, kb_col;
+    int    kb_purpose;     /* 0 rename only, 1 rename + save to slot_cursor */
+    char   kb_buf[RX_NAME_LEN];
+
+    /* pattern generator dialog */
+    int    gen_row;
+    int    gen_acid_preset, gen_drum_preset;
+    int    gen_style, gen_density;
+    rx_acid_gen gen_acid[RX_ACID_TRACKS];
+    uint32_t gen_seed;
+    int    follow_row;     /* song mode: last song row the editors followed */
 
     char   toast[96];
     Uint32 toast_until;
@@ -90,5 +118,6 @@ void app_replace_project(app_t* a, const rx_project* p);
 void app_save_settings(app_t* a);
 void app_start_export(app_t* a, int midi);
 void app_project_path(app_t* a, int slot, char* out, size_t n);
+void app_scan_slots(app_t* a);
 
 #endif

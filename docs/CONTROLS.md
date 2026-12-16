@@ -16,7 +16,8 @@ swaps them, change **SETUP → CONFIRM BUTTON**.
 | **SELECT + UP / DOWN** | Tempo ±1 BPM |
 | **SELECT + X / Y** | Copy / paste pattern |
 | **SELECT + B** | Clear pattern (the old one goes to the clipboard: SELECT+Y undoes) |
-| **SELECT + R2** | Randomize pattern (acid line or groove; undo with SELECT+Y) |
+| **SELECT + L2** | Pattern presets & random generator (ACID / DRUMS pages, see below) |
+| **SELECT + R2** | Roll a random pattern with the generator's last settings (undo with SELECT+Y) |
 | **MENU** | Quit (the project is autosaved) |
 
 "Hold A + direction" edits a value; a short tap of A is the main action.
@@ -33,7 +34,7 @@ swaps them, change **SETUP → CONFIRM BUTTON**.
 | X | Accent |
 | Y | Slide |
 | B | Clear step |
-| L2 / R2 | Previous / next pattern (switches at the end of the bar while playing) |
+| L2 / R2 | Previous / next pattern (switches at the end of the bar while playing; in SONG mode it changes the pattern of the song row that is playing) |
 | SELECT + LEFT / RIGHT | Transpose the pattern |
 
 ## ACID — sound view
@@ -53,8 +54,34 @@ TUBE, HARD, FUZZ, FOLD), DRIVE, TONE, D.MIX, LEVEL, PAN, DELAY send.
 | Y | Flam |
 | B | Clear step |
 | A + LEFT / RIGHT | Pattern length |
-| L2 / R2 | Previous / next pattern |
+| L2 / R2 | Previous / next pattern (in SONG mode while playing: changes the playing song row) |
 | SELECT + L1 / R1 | Previous / next drum kit (909 · 707 · 808; stored in the project) |
+
+## Pattern presets & random generator (SELECT + L2)
+
+Opens on the ACID 1 / ACID 2 / DRUMS pages and works on the pattern shown.
+The pattern is backed up when the window opens, so **Y** (or SELECT + Y later)
+undoes.
+
+| Button | Action |
+|---|---|
+| UP / DOWN | Choose a row |
+| LEFT / RIGHT | Change its value |
+| A | On **PRESET**: load the preset. On any other row: roll a random pattern |
+| X | Roll another random pattern |
+| Y | Undo (back to the pattern you had when the window opened) |
+| L2 / R2 | Previous / next pattern without closing |
+| START | Play / stop, to hear the result |
+| B / SELECT / MENU | Close |
+
+* **ACID**: 16 presets (transposed to the chosen KEY), random lines from KEY,
+  SCALE (minor, phrygian, dorian, minor pentatonic, blues, harmonic minor,
+  octaves), DENSITY, ACCENTS, SLIDES and OCTAVE JUMPS. Random lines are built
+  from a 4/8-step motif with variations, biased to the root, fifth and octave.
+* **DRUMS**: 24 groove presets (four floor, house, Detroit, hard techno, acid
+  jack, breaks, electro, minimal, trance, dub techno, tribal, industrial, EBM,
+  2-step, disco, hip hop, Miami bass, jungle…) and random grooves in the styles
+  TECHNO, HOUSE, ACID, BREAKS, ELECTRO, MINIMAL, HARD with a DENSITY control.
 
 ## DRUMS — sound view
 
@@ -73,6 +100,22 @@ the kit here; the current kit is shown in the header (`KIT 909` / `707` / `808`)
 | B | Clear cell |
 | X / Y | Insert / delete row |
 | L2 / R2 | Jump 8 rows |
+
+In SONG mode the ACID / DRUMS pages follow the row that is playing, and
+L2 / R2 there reassigns that row's pattern (it takes effect at the next bar).
+SELECT + START switches between SONG and PATTERN mode, also while playing.
+
+## SETUP — projects
+
+| Item | Action |
+|---|---|
+| LOAD PROJECT... | Browser of the 16 slots (name, BPM, date). A loads (asks first) |
+| SAVE PROJECT... | Choose a slot (asks before overwriting), then type the name |
+| PROJECT NAME | Rename the current project without saving |
+
+Name keyboard: D-pad moves, **A** types the key (or SPACE / DEL / OK),
+**B** deletes, **X** space, **START** OK, **SELECT / MENU** cancel. Names are up
+to 15 characters.
 
 ## MIXER
 

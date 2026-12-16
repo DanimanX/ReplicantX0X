@@ -178,6 +178,27 @@ int app_load_slot(app_t* a, int slot)
     return 1;
 }
 
+void app_scan_slots(app_t* a)
+{
+    static rx_project tmp;
+    char path[600];
+    int i;
+    for (i = 0; i < RX_SLOTS; ++i) {
+        slot_info* s = &a->slots[i];
+        struct stat st;
+        memset(s, 0, sizeof(*s));
+        app_project_path(a, i, path, sizeof(path));
+        if (!rx_io_load_project(&tmp, path))
+            continue;
+        s->used = 1;
+        memcpy(s->name, tmp.name, RX_NAME_LEN);
+        s->name[RX_NAME_LEN - 1] = 0;
+        s->bpm = rx_project_bpm(&tmp);
+        if (stat(path, &st) == 0)
+            s->mtime = (long)st.st_mtime;
+    }
+}
+
 /* ================================================================ export */
 static rx_project g_export_prj;
 static int        g_export_midi;

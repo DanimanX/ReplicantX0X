@@ -40,8 +40,15 @@ later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK35
   level, pan and delay send. The kit is a per-project setting (default 909) and
   can be switched on the DRUMS page with **SELECT + L1/R1**.
 - **x0x sequencer**: 16 steps per pattern, 16 patterns per track, gate / accent
-  / slide, pattern length 1..16, transpose, swing, realtime randomizer, copy /
-  paste / clear with undo, 64-row song mode with repeats (1..16) and loop.
+  / slide, pattern length 1..16, transpose, swing, copy / paste / clear with
+  undo, 64-row song mode with repeats (1..16) and loop (pattern changes made
+  while the song plays go into the playing row).
+- **Pattern library and generators** (**SELECT + L2** on ACID / DRUMS): 16
+  acid line presets and 24 drum groove presets, a random acid line generator
+  (key, scale: minor, phrygian, dorian, minor pentatonic, blues, harmonic,
+  octaves; density, accents, slides, octave jumps) and a random groove
+  generator (techno, house, acid, breaks, electro, minimal, hard; density).
+  **SELECT + R2** rolls a new one with the last settings; **SELECT + Y** undoes.
 - **Mixer and master**: per-track level, pan, delay send and mute, a ping-pong
   delay with damped feedback (1/16, 1/8T, 1/8, 3/16, 1/4), BPM 30.0..300.0,
   swing, master volume and a master limiter.
@@ -51,8 +58,9 @@ later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK35
   DRUMS = 10), realtime recording, step recording, MIDI clock in/out, start/
   stop/continue and song position pointer, acid CC control, pitch bend, program
   change.
-- **Persistence and export**: 16 project slots plus autosave (`.rx0x`, the raw
-  project struct), WAV render (16-bit stereo) and Standard MIDI File export,
+- **Persistence and export**: 16 named project slots plus autosave (`.rx0x`,
+  the raw project struct) with a load / save browser and an on-screen keyboard
+  to name the project, WAV render (16-bit stereo) and Standard MIDI File export,
   both from the SETUP page and headless with `rx_render`.
 - **640x480 SDL2 UI** scaled to any panel, with a built-in bitmap font
   (Terminus, SIL OFL 1.1) and no external assets.
@@ -190,7 +198,8 @@ The resulting binary needs at most `GLIBC_2.27` and links dynamically to
 ## Project files
 
 A project is the raw `rx_project` struct (4,358 bytes, `uint8_t` fields only,
-versioned, magic `RX0X`), saved atomically (write to `.tmp`, rename) as
+versioned, magic `RX0X`, including the 15-character project name), saved
+atomically (write to `.tmp`, rename) as
 `projects/autosave.rx0x` and `projects/slot01.rx0x` .. `slot16.rx0x` under the
 base directory (`RX_HOME`, `--home` or the current directory). Loaded files are
 validated and clamped by `rx_project_sanitise`. `settings.cfg` stores the audio
@@ -206,6 +215,7 @@ core/       portable C99 DSP core, no OS calls, no heap:
               rx_engine.*   sequencer, song mode, mixer, delay, limiter, MIDI handling
               rx_midi.*     streaming MIDI parser (running status, sysex, realtime)
               rx_project.*  project format, defaults, factory demo, validation
+              rx_gen.*      acid / drum preset library, random line + groove generators
               rx_ring.h     lock-free SPSC event rings (MIDI, UI, audio threads)
               rx_math.*     sine table, fast tanh, one-pole helpers
 io/         rx_io.*     project save/load, WAV render, SMF export (hosted only)
@@ -242,11 +252,12 @@ usable signals and the integration plan for both cards:
 
 ## Verification
 
-- `rx_test`: **78 checks pass** on the native build (MIDI parser, demo render
+- `rx_test`: **90 checks pass** on the native build (MIDI parser, demo render
   with no NaN/Inf and limiter <= 0 dBFS, every drum voice of the 909, 707 and
   808 kits plus live kit switching and kit persistence, acid note on/off,
   external clock and tempo detection, MIDI out clock/start, live record,
-  project save/load/roundtrip, SMF export).
+  project save/load/roundtrip, SMF export, preset library, random acid /
+  groove generators, live PATTERN/SONG switching).
 - Native render speed on the development host (Intel i7-1370P, single thread):
   **about 50-58x realtime** (about 0.14-0.16 s CPU for 8 s of audio).
 - The aarch64 build compiles cleanly with clang + lld against the bullseye

@@ -89,6 +89,7 @@ typedef struct {
     int    play_drum;
     int    song_row, song_rep;
     int    cue_row;        /* UI: row to start from in song mode */
+    int    last_mode;      /* play_mode seen at the last bar (detects live SONG/PATTERN switch) */
 
     /* acid sequencer gate */
     int    acid_note[RX_ACID_TRACKS];      /* sounding seq note or -1 */

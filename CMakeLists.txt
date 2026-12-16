@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(ReplicantX0X VERSION 0.0.2 LANGUAGES C)
+project(ReplicantX0X VERSION 0.0.3 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -28,6 +28,7 @@ add_library(rxcore STATIC
   core/rx_drums.c
   core/rx_midi.c
   core/rx_project.c
+  core/rx_gen.c
   core/rx_engine.c)
 target_include_directories(rxcore PUBLIC core)
 target_link_libraries(rxcore PUBLIC m)
