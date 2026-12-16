@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 
+int gfx_w = GFX_W_MIN;
+
 static SDL_Window*   win;
 static SDL_Renderer* ren;
 static SDL_Texture*  target;
@@ -39,10 +41,27 @@ static SDL_Texture* make_font(const uint8_t* rows, int w, int h)
     return t;
 }
 
-int gfx_init(int fullscreen, int scale)
+static int width_for(int w, int h)
+{
+    int lw;
+    if (w <= 0 || h <= 0 || w < h)
+        return GFX_W_MIN;   /* unknown or portrait-reported panel */
+    lw = (int)((double)GFX_H * w / h + 0.5);
+    lw &= ~1;
+    return lw < GFX_W_MIN ? GFX_W_MIN : (lw > GFX_W_MAX ? GFX_W_MAX : lw);
+}
+
+int gfx_init(int fullscreen, int scale, int width)
 {
     Uint32 flags = SDL_WINDOW_SHOWN;
-    int w = GFX_W * (scale > 0 ? scale : 1), h = GFX_H * (scale > 0 ? scale : 1);
+    int w, h;
+
+    if (scale <= 0) scale = 1;
+    gfx_w = GFX_W_MIN;
+    if (width > 0)
+        gfx_w = width < GFX_W_MIN ? GFX_W_MIN : (width > GFX_W_MAX ? GFX_W_MAX : (width & ~1));
+    w = gfx_w * scale;
+    h = GFX_H * scale;
 
     if (fullscreen) {
         SDL_DisplayMode dm;
@@ -50,6 +69,8 @@ int gfx_init(int fullscreen, int scale)
         if (SDL_GetDesktopDisplayMode(0, &dm) == 0) {
             w = dm.w;
             h = dm.h;
+            if (width <= 0)
+                gfx_w = width_for(dm.w, dm.h);
         }
     } else {
         flags |= SDL_WINDOW_RESIZABLE;
@@ -67,6 +88,7 @@ int gfx_init(int fullscreen, int scale)
         fprintf(stderr, "SDL_CreateRenderer: %s\n", SDL_GetError());
         return 0;
     }
+    fprintf(stderr, "gfx: logical %dx%d, output %dx%d\n", gfx_w, GFX_H, w, h);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     target = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, GFX_W, GFX_H);
     if (!target) {
@@ -118,7 +140,8 @@ void gfx_end(void)
     SDL_RenderClear(ren);
     SDL_GetRendererOutputSize(ren, &ww, &wh);
 
-    /* aspect-correct fit (720x480 panels get small side bars) */
+    /* aspect-correct fit (the logical width already matches the panel
+     * aspect, so bars only remain on square or unusual panels) */
     s = (float)ww / GFX_W;
     if ((float)wh / GFX_H < s)
         s = (float)wh / GFX_H;

@@ -1093,6 +1093,8 @@ static void draw_header(app_t* a)
     char buf[64];
     int i, x;
     const Uint32 now = SDL_GetTicks();
+    const int dx = GFX_W - GFX_W_MIN;   /* extra width on wide panels: transport block moves right */
+    const int tw = (GFX_W - 4) / PAGE_COUNT, sw = (GFX_W - 4) / RX_STEPS;
 
     gfx_fill(0, 0, GFX_W, 26, C_PANEL);
     x = 6;
@@ -1104,53 +1106,53 @@ static void draw_header(app_t* a)
         snprintf(buf, sizeof(buf), "EXT %5.1f", e->ext_bpm);
     else
         snprintf(buf, sizeof(buf), "BPM %5.1f", rx_project_bpm(p));
-    gfx_text(176, 5, FONT_BIG, C_YELLOW, buf);
+    gfx_text(176 + dx, 5, FONT_BIG, C_YELLOW, buf);
 
-    gfx_fill(262, 4, 46, 18, p->play_mode == RX_PLAY_SONG ? 0x123322 : 0x2A2410);
-    gfx_text(269, 7, FONT_SMALL, p->play_mode == RX_PLAY_SONG ? C_GREEN : C_YELLOW,
+    gfx_fill(262 + dx, 4, 46, 18, p->play_mode == RX_PLAY_SONG ? 0x123322 : 0x2A2410);
+    gfx_text(269 + dx, 7, FONT_SMALL, p->play_mode == RX_PLAY_SONG ? C_GREEN : C_YELLOW,
              p->play_mode == RX_PLAY_SONG ? "SONG" : "PATT");
 
     if (e->playing) {
         /* play triangle */
         for (i = 0; i < 7; ++i)
-            gfx_vline(318 + i, 7 + i / 2, 13 - (i / 2) * 2, C_GREEN);
+            gfx_vline(318 + dx + i, 7 + i / 2, 13 - (i / 2) * 2, C_GREEN);
     } else {
-        gfx_fill(318, 8, 10, 10, C_DIM);
+        gfx_fill(318 + dx, 8, 10, 10, C_DIM);
     }
 
     if (e->rec_armed) {
         const gfx_color rc = ((now / 300) & 1) || !e->playing ? C_RED : 0x701010;
-        gfx_fill(336, 8, 10, 10, rc);
-        gfx_text(350, 7, FONT_SMALL, C_RED, "REC");
+        gfx_fill(336 + dx, 8, 10, 10, rc);
+        gfx_text(350 + dx, 7, FONT_SMALL, C_RED, "REC");
     }
 
     if (p->play_mode == RX_PLAY_SONG && e->playing)
         snprintf(buf, sizeof(buf), "%02d.%02d", e->song_row + 1, e->song_rep + 1);
     else
         snprintf(buf, sizeof(buf), "--.--");
-    gfx_text(382, 7, FONT_SMALL, C_DIM, buf);
+    gfx_text(382 + dx, 7, FONT_SMALL, C_DIM, buf);
 
     /* MIDI indicator */
     {
         const int act = (Sint32)(a->activity_until - now) > 0;
-        gfx_fill(424, 6, 8, 14, act ? C_CYAN : (a->nports ? 0x0C4A55 : C_GRID));
+        gfx_fill(424 + dx, 6, 8, 14, act ? C_CYAN : (a->nports ? 0x0C4A55 : C_GRID));
         snprintf(buf, sizeof(buf), "MIDI %d", a->nports);
-        gfx_text(436, 7, FONT_SMALL, a->nports ? C_CYAN : C_DIM, buf);
+        gfx_text(436 + dx, 7, FONT_SMALL, a->nports ? C_CYAN : C_DIM, buf);
     }
 
     snprintf(buf, sizeof(buf), "CPU %2d%%", (int)(a->cpu_load * 100.0f));
-    gfx_text(490, 7, FONT_SMALL, a->cpu_load > 0.7f ? C_RED : C_DIM, buf);
+    gfx_text(490 + dx, 7, FONT_SMALL, a->cpu_load > 0.7f ? C_RED : C_DIM, buf);
 
     /* output meter */
-    draw_bar_h(548, 6, 86, 6, a->out_meter[0], a->out_meter[0] > 0.9f ? C_RED : C_GREEN);
-    draw_bar_h(548, 14, 86, 6, a->out_meter[1], a->out_meter[1] > 0.9f ? C_RED : C_GREEN);
+    draw_bar_h(548 + dx, 6, 86, 6, a->out_meter[0], a->out_meter[0] > 0.9f ? C_RED : C_GREEN);
+    draw_bar_h(548 + dx, 14, 86, 6, a->out_meter[1], a->out_meter[1] > 0.9f ? C_RED : C_GREEN);
 
     /* tabs */
     for (i = 0; i < PAGE_COUNT; ++i) {
-        const int tx = 2 + i * 106;
+        const int tx = 2 + i * tw;
         const int active = i == a->page;
-        gfx_fill(tx, 28, 104, 20, active ? page_color[i] : C_PANEL2);
-        gfx_text_center(tx + 52, 30, FONT_BIG, active ? C_BG : C_DIM, page_name[i]);
+        gfx_fill(tx, 28, tw - 2, 20, active ? page_color[i] : C_PANEL2);
+        gfx_text_center(tx + (tw - 2) / 2, 30, FONT_BIG, active ? C_BG : C_DIM, page_name[i]);
     }
 
     /* step position strip */
@@ -1158,7 +1160,7 @@ static void draw_header(app_t* a)
         const int cur = e->playing ? (e->step_count - 1) % RX_STEPS : -1;
         for (i = 0; i < RX_STEPS; ++i) {
             const gfx_color c = i == cur ? C_WHITE : (i % 4 == 0 ? C_GRID2 : C_GRID);
-            gfx_fill(2 + i * 40, 50, 38, 3, c);
+            gfx_fill(2 + i * sw, 50, sw - 2, 3, c);
         }
     }
 }
@@ -1196,10 +1198,10 @@ static void draw_acid(app_t* a, int t)
         snprintf(buf, sizeof(buf), "PLAYING %02d", e->play_acid[t] + 1);
     gfx_text(292, 60, FONT_SMALL, C_DIM, buf);
     if (p->mute[t]) gfx_text(372, 58, FONT_BIG, C_RED, "MUTED");
-    gfx_text(440, 60, FONT_SMALL, C_DIM, a->acid_view[t] ? "[SOUND]  SELECT:NOTES" : "[NOTES]  SELECT:SOUND");
+    gfx_text(GFX_W - 200, 60, FONT_SMALL, C_DIM, a->acid_view[t] ? "[SOUND]  SELECT:NOTES" : "[NOTES]  SELECT:SOUND");
 
     if (a->acid_view[t] == 0) {
-        const int x0 = 44, y0 = 78, cw = 37, rh = 11, rows = 24;
+        const int x0 = 44, y0 = 78, cw = (GFX_W - 48) / RX_STEPS, rh = 11, rows = 24;
         const int lo = a->acid_scroll[t];
 
         /* roll background */
@@ -1268,8 +1270,9 @@ static void draw_acid(app_t* a, int t)
         /* sound view: 2 rows x 7 knobs */
         int k;
         const uint8_t* pv = p->acid_patch[t].p;
+        const int kw = (GFX_W - 10) / 7, ko = (kw - 90) / 2;   /* knob slot; content stays 84 wide */
         for (k = 0; k < RX_AP_COUNT; ++k) {
-            const int cx = 8 + (k % 7) * 90;
+            const int cx = 8 + (k % 7) * kw + ko;
             const int cy = 82 + (k / 7) * 180;
             const int sel = k == a->acid_knob[t];
             float v = (float)pv[k] / (float)acid_meta[k].max;
@@ -1310,11 +1313,11 @@ static void draw_drums(app_t* a)
     snprintf(buf, sizeof(buf), "LEN %2d  ACCENT %d  FLAM %dms", pat->length, p->total_accent, p->flam_ms);
     gfx_text(112, 58, FONT_BIG, C_TEXT, buf);
     snprintf(buf, sizeof(buf), "KIT %s", rx_drums_kit_name(p->drum_kit));
-    gfx_text(366, 60, FONT_SMALL, C_ORANGE, buf);
-    gfx_text(440, 60, FONT_SMALL, C_DIM, a->drum_view ? "[SOUND]  SELECT:GRID" : "[GRID]   SELECT:SOUND");
+    gfx_text(GFX_W - 274, 60, FONT_SMALL, C_ORANGE, buf);
+    gfx_text(GFX_W - 200, 60, FONT_SMALL, C_DIM, a->drum_view ? "[SOUND]  SELECT:GRID" : "[GRID]   SELECT:SOUND");
 
     if (a->drum_view == 0) {
-        const int x0 = 60, y0 = 80, cw = 36, rh = 26;
+        const int x0 = 60, y0 = 80, cw = (GFX_W - 64) / RX_STEPS, rh = 26;
         for (v = 0; v < RX_DRUM_VOICES; ++v) {
             const int y = y0 + v * rh;
             const int selr = v == a->drum_row;
@@ -1352,10 +1355,11 @@ static void draw_drums(app_t* a)
         {
             const int sy = 384;
             const int dv = a->drum_row;
+            const int pw = 70 + (GFX_W - GFX_W_MIN) / RX_DP_COUNT;
             int k;
             gfx_text(8, sy, FONT_BIG, C_ORANGE, rx_drums_voice_name(p->drum_kit, dv));
             for (k = 0; k < RX_DP_COUNT; ++k) {
-                const int x = 150 + k * 70;
+                const int x = 150 + k * pw;
                 const int used = drum_param_used(a, dv, k);
                 gfx_text(x, sy, FONT_SMALL, used ? C_DIM : C_GRID2, drum_param_label(p->drum_kit, dv, k));
                 if (k == RX_DP_PAN)
@@ -1373,7 +1377,7 @@ static void draw_drums(app_t* a)
             gfx_text(256, sy + 40, FONT_SMALL, C_DIM, "FLAM (Y)");
         }
     } else {
-        const int x0 = 120, y0 = 104, cw = 72, rh = 30;
+        const int x0 = 120, y0 = 104, cw = 72 + (GFX_W - GFX_W_MIN) / RX_DP_COUNT, rh = 30;
         int k;
         for (k = 0; k < RX_DP_COUNT; ++k)
             gfx_text_center(x0 + k * cw + cw / 2 - 4, 82, FONT_SMALL, k == a->drum_pcol ? C_WHITE : C_DIM, drum_param_names[k]);
@@ -1414,7 +1418,8 @@ static void draw_song(app_t* a)
     const rx_project* p = a->prj;
     const rx_engine* e = a->eng;
     static const char* const cols[4] = { "ACID 1", "ACID 2", "DRUMS", "REPEAT" };
-    static const int colx[4] = { 70, 170, 270, 370 };
+    const int cs = 100 + (GFX_W - GFX_W_MIN) / 4;   /* column spacing */
+    const int colx[4] = { 70, 70 + cs, 70 + 2 * cs, 70 + 3 * cs };
     static const gfx_color colc[4] = { C_RED, C_CYAN, C_ORANGE, C_GREEN };
     char buf[64];
     int i, c;
@@ -1429,7 +1434,7 @@ static void draw_song(app_t* a)
         const int inside = r < p->song_len;
         const int playing = e->playing && p->play_mode == RX_PLAY_SONG && r == e->song_row;
         if (r >= RX_SONG_ROWS) break;
-        gfx_fill(4, y, 448, 23, playing ? 0x183322 : (inside ? C_PANEL : C_BG));
+        gfx_fill(4, y, colx[3] + 82, 23, playing ? 0x183322 : (inside ? C_PANEL : C_BG));
         snprintf(buf, sizeof(buf), "%02d", r + 1);
         gfx_text(14, y + 4, FONT_BIG, inside ? C_TEXT : C_GRID2, buf);
         if (r == p->song_len - 1)
@@ -1451,7 +1456,7 @@ static void draw_song(app_t* a)
 
     /* info panel */
     {
-        const int x = 462;
+        const int x = GFX_W - 178;
         gfx_fill(x, 58, 174, 392, C_PANEL);
         gfx_text(x + 8, 66, FONT_BIG, C_GREEN, "SONG");
         snprintf(buf, sizeof(buf), "ROWS   %d", p->song_len);
@@ -1490,8 +1495,10 @@ static void draw_mixer(app_t* a)
     char buf[32];
     int t, k;
 
+    const int tw = (GFX_W - 12) / MIX_TRACKS;
+    const int mw = 77 + (GFX_W - GFX_W_MIN) / MASTER_ITEMS;
     for (t = 0; t < MIX_TRACKS; ++t) {
-        const int x = 6 + t * 48;
+        const int x = 6 + t * tw + (tw - 48) / 2;
         const gfx_color tc = t == 0 ? C_RED : t == 1 ? C_CYAN : C_ORANGE;
         const int selc = t == a->mix_col && a->mix_row < 4;
         int maxv;
@@ -1521,10 +1528,10 @@ static void draw_mixer(app_t* a)
     gfx_text(6, 322, FONT_SMALL, C_DIM, "LEVEL / PAN / DELAY SEND / MUTE    B: MUTE   X: AUDITION");
 
     /* master */
-    gfx_fill(6, 340, 628, 110, C_PANEL);
+    gfx_fill(6, 340, GFX_W - 12, 110, C_PANEL);
     gfx_text(14, 346, FONT_BIG, C_YELLOW, "MASTER");
     for (k = 0; k < MASTER_ITEMS; ++k) {
-        const int x = 14 + k * 77;
+        const int x = 14 + k * mw + (mw - 77) / 2;
         const int sel = a->mix_row == 4 && k == a->master_item;
         float v = 0.0f;
         switch (k) {
@@ -1555,7 +1562,7 @@ static void draw_setup(app_t* a)
         const int it = a->setup_scroll + i;
         const int y = 58 + i * 21;
         const int sel = it == a->setup_item;
-        gfx_fill(4, y, 380, 19, sel ? C_GRID2 : (i % 2 ? C_PANEL : C_PANEL2));
+        gfx_fill(4, y, GFX_W - 260, 19, sel ? C_GRID2 : (i % 2 ? C_PANEL : C_PANEL2));
         gfx_text(10, y + 2, FONT_BIG, sel ? C_WHITE : C_TEXT, setup_labels[it]);
         setup_value(a, it, buf, sizeof(buf));
         gfx_text(232, y + 2, FONT_BIG, sel ? C_YELLOW : C_PURPLE, buf);
@@ -1563,7 +1570,7 @@ static void draw_setup(app_t* a)
 
     /* right panel: MIDI + about */
     {
-        const int x = 392;
+        const int x = GFX_W - 248;
         gfx_fill(x, 58, 244, 392, C_PANEL);
         gfx_text(x + 8, 64, FONT_BIG, C_CYAN, "USB MIDI PORTS");
         if (a->nports == 0) {
@@ -1582,7 +1589,7 @@ static void draw_setup(app_t* a)
         gfx_text(x + 8, 308, FONT_BIG, C_RED, "REPLICANT");
         gfx_text(x + 80, 308, FONT_BIG, C_TEXT, "X0X v" RX_VERSION);
         gfx_text(x + 8, 328, FONT_SMALL, C_DIM, "2x acid + 909/707/808 kit");
-        gfx_text(x + 8, 342, FONT_SMALL, C_DIM, "for RK3566 / H700 handhelds");
+        gfx_text(x + 8, 342, FONT_SMALL, C_DIM, "for Linux handhelds, 4:3 to 16:9");
         gfx_text(x + 8, 364, FONT_SMALL, C_TEXT, "by DanimanX");
         gfx_text(x + 8, 378, FONT_SMALL, C_DIM, "x.com/DanimanX");
         gfx_text(x + 8, 392, FONT_SMALL, C_DIM, "github.com/DanimanX");
@@ -1595,7 +1602,7 @@ static void draw_setup(app_t* a)
 /* ------------------------------------------------------------ dialogs */
 static void draw_slots(app_t* a)
 {
-    const int x = 70, y = 40, w = 500, h = 404;
+    const int w = 500, h = 404, x = (GFX_W - w) / 2, y = 40;
     char buf[96];
     int i;
     gfx_fill(x, y, w, h, C_PANEL2);
@@ -1633,7 +1640,7 @@ static void draw_slots(app_t* a)
 
 static void draw_keyboard(app_t* a)
 {
-    const int x = 100, y = 90, w = 440, h = 300;
+    const int w = 440, h = 300, x = (GFX_W - w) / 2, y = 90;
     const int cw = 40, chh = 30, gx = x + 20, gy = y + 92;
     char buf[96];
     int r, c;
@@ -1677,7 +1684,7 @@ static void draw_keyboard(app_t* a)
 
 static void draw_pattern_gen(app_t* a)
 {
-    const int x = 110, y = 66, w = 420, h = 360;
+    const int w = 420, h = 360, x = (GFX_W - w) / 2, y = 66;
     const int acid = gen_is_acid(a);
     const int t = acid_track_of_page(a->page);
     const int rows = acid ? GA_COUNT : GD_COUNT;
@@ -1753,8 +1760,8 @@ static void draw_dialog(app_t* a)
     if (a->dialog == DLG_SLOTS)   { draw_slots(a); return; }
     if (a->dialog == DLG_NAME)    { draw_keyboard(a); return; }
     if (a->dialog == DLG_PATTERN) { draw_pattern_gen(a); return; }
-    gfx_fill(120, 170, 400, 130, C_PANEL2);
-    gfx_rect(120, 170, 400, 130, C_RED);
+    gfx_fill(GFX_W / 2 - 200, 170, 400, 130, C_PANEL2);
+    gfx_rect(GFX_W / 2 - 200, 170, 400, 130, C_RED);
     switch (a->dialog) {
     case DLG_QUIT: title = "QUIT REPLICANTX0X?"; line = "A: QUIT (AUTOSAVED)   B: CANCEL"; break;
     case DLG_NEW: title = "START A NEW EMPTY PROJECT?"; break;
@@ -1772,17 +1779,17 @@ static void draw_dialog(app_t* a)
     case DLG_EXPORT: {
         title = "EXPORTING...";
         line = "";
-        draw_bar_h(150, 250, 340, 18, a->export_progress, C_GREEN);
+        draw_bar_h(GFX_W / 2 - 170, 250, 340, 18, a->export_progress, C_GREEN);
         break;
     }
     default: break;
     }
-    gfx_text_center(320, 196, FONT_BIG, C_WHITE, title);
+    gfx_text_center(GFX_W / 2, 196, FONT_BIG, C_WHITE, title);
     if (a->dialog == DLG_NEW || a->dialog == DLG_LOAD_DEMO || a->dialog == DLG_LOAD)
-        gfx_text_center(320, 222, FONT_SMALL, C_DIM, "Unsaved changes to the current project are lost.");
+        gfx_text_center(GFX_W / 2, 222, FONT_SMALL, C_DIM, "Unsaved changes to the current project are lost.");
     if (a->dialog == DLG_OVERWRITE)
-        gfx_text_center(320, 222, FONT_SMALL, C_DIM, "The project stored in this slot is replaced.");
-    gfx_text_center(320, 262, FONT_BIG, C_YELLOW, line);
+        gfx_text_center(GFX_W / 2, 222, FONT_SMALL, C_DIM, "The project stored in this slot is replaced.");
+    gfx_text_center(GFX_W / 2, 262, FONT_BIG, C_YELLOW, line);
 }
 
 void ui_draw(app_t* a)

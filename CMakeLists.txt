@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(ReplicantX0X VERSION 0.0.3 LANGUAGES C)
+project(ReplicantX0X VERSION 0.0.4 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)

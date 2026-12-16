@@ -123,6 +123,14 @@ Rows: LEVEL, PAN, DELAY SEND, MUTE, and the MASTER strip (BPM, SWING,
 MASTER, DELAY TIME, DELAY FEEDBACK, DELAY LEVEL, DRUM ACCENT, FLAM time).
 A + direction edits, B mutes the selected track, X auditions drums.
 
+## Screen size
+
+The layout adapts to the panel: 640x480 on 4:3, 720x480 on 3:2 (RG34XX),
+854x480 on 16:9 (TrimUI Smart Pro); step grids, mixer strips and panels
+stretch to the width. Force a width with `--width 640..864`, the `RX_WIDTH`
+environment variable, or a file named `width` (e.g. containing `640`) in the
+`replicantx0x/` folder on the handheld.
+
 ## Desktop keyboard (testing on a PC)
 
 Arrows = D-pad, X = A, Z = B, S = X, A = Y, Q / W = L1 / R1, 1 / 2 = L2 / R2,

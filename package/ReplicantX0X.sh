@@ -1,7 +1,8 @@
 #!/bin/sh
 # ReplicantX0X launcher for Linux handhelds (PortMaster layout, POSIX sh).
 # Works with ArkOS / dArkOS, ROCKNIX, muOS, Knulli, AmberELEC, JELOS
-# on RK3566 (RG353x, RG503, RGB30, RGB10 Max 3...) and H700 (RG34XX, RG35XX),
+# on RK3566 (RG353x, RG503, RGB30, RGB10 Max 3...), H700 (RG34XX, RG35XX) and
+# A133P 16:9 devices (TrimUI Smart Pro), the UI adapts to the panel width;
 # and with the Replicant Recompiled Card (/ports under BusyBox sh).
 # Without PortMaster it falls back to running the binary directly.
 
@@ -15,6 +16,8 @@ elif [ -d "$XDG_DATA_HOME/PortMaster/" ]; then
   controlfolder="$XDG_DATA_HOME/PortMaster"
 elif [ -f "/mnt/SDCARD/App/PortMaster/control.txt" ]; then
   controlfolder="/mnt/SDCARD/App/PortMaster"
+elif [ -f "/mnt/SDCARD/Apps/PortMaster/PortMaster/control.txt" ]; then
+  controlfolder="/mnt/SDCARD/Apps/PortMaster/PortMaster"
 elif [ -d "${RR_PORTS_DIR:-/ports}" ]; then
   controlfolder="${RR_PORTS_DIR:-/ports}"
 else
@@ -40,6 +43,9 @@ exec >> "$GAMEDIR/log.txt" 2>&1
 
 [ -n "$sdl_controllerconfig" ] && export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 export RX_HOME="$GAMEDIR"
+# The UI width follows the panel aspect (640 on 4:3 ... 854 on 16:9).
+# To force one, create the file "width" containing e.g. 640 or 854.
+[ -f "$GAMEDIR/width" ] && export RX_WIDTH="$(cat "$GAMEDIR/width")"
 
 # Optional: expose the console as a USB MIDI device to a PC (needs root and
 # a USB-C port in device/OTG mode). Enable by creating the file "usb_gadget".

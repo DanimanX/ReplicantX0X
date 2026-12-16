@@ -10,8 +10,9 @@
 **Follow [@DanimanX](https://x.com/DanimanX) on X** for news, demos and new releases. Bug reports and ideas are welcome in [GitHub Issues](https://github.com/DanimanX/ReplicantX0X/issues).
 
 **ReplicantX0X** is a portable acid + 909/707/808 groovebox and mini DAW for Linux handhelds
-(RK3566 / H700: RG353x, RG503, RGB30, RG34XX, RG35XX with ArkOS, ROCKNIX, muOS,
-Knulli, AmberELEC, JELOS...) and the desktop. It combines the **TB-303-style acid
+(RK3566 / H700 / A133P: RG353x, RG503, RGB30, RG34XX, RG35XX, TrimUI Smart Pro
+with ArkOS, ROCKNIX, muOS, Knulli, AmberELEC, JELOS...) and the desktop. The UI
+adapts to the screen shape, from 4:3 (640x480) to 16:9 wide panels. It combines the **TB-303-style acid
 voice of [Replicant303](https://github.com/DanimanX/Replicant303)** and the
 **TR-909-style kit of [Replicant909](https://github.com/DanimanX/Replicant909)**
 — with selectable TR-707 and TR-808 kits — in one C99 DSP core with no heap
@@ -62,7 +63,10 @@ later [Replicant Card](https://github.com/DanimanX/Replicant-Analog-Card) / RK35
   the raw project struct) with a load / save browser and an on-screen keyboard
   to name the project, WAV render (16-bit stereo) and Standard MIDI File export,
   both from the SETUP page and headless with `rx_render`.
-- **640x480 SDL2 UI** scaled to any panel, with a built-in bitmap font
+- **Adaptive SDL2 UI**: 480 lines high, 640 to 864 wide depending on the panel
+  aspect (640 on 4:3, 720 on 3:2 RG34XX, 854 on 16:9 TrimUI Smart Pro), so wide
+  screens use the full width instead of side bars. Force a width with
+  `--width N`, `RX_WIDTH=N` or a `width` file next to the binary. Scaled to any panel, with a built-in bitmap font
   (Terminus, SIL OFL 1.1) and no external assets.
 
 ## Demo video (Blade acid techno)

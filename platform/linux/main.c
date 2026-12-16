@@ -368,7 +368,7 @@ static void usage(const char* exe)
 {
     fprintf(stderr,
             "ReplicantX0X " RX_VERSION " - acid + 909/707/808 groovebox for Linux handhelds\n"
-            "usage: %s [--windowed|--fullscreen] [--scale N] [--rate HZ] [--home DIR]\n"
+            "usage: %s [--windowed|--fullscreen] [--scale N] [--width 640..864] [--rate HZ] [--home DIR]\n"
             "          [--tour FRAMES_DIR]  (scripted UI tour, writes BMP frames)\n"
             "          [--promo FRAMES_DIR] [--project FILE]  (Blade promo capture at 30 fps)\n", exe);
 }
@@ -377,7 +377,7 @@ int main(int argc, char** argv)
 {
     app_t* a = &g_app;
     input_state in;
-    int fullscreen = -1, scale = 1, i;
+    int fullscreen = -1, scale = 1, width = 0, i;
     const char* tour_dir = NULL;
     const char* promo_dir = NULL;
     const char* project = NULL;
@@ -396,6 +396,7 @@ int main(int argc, char** argv)
         if (!strcmp(argv[i], "--windowed")) fullscreen = 0;
         else if (!strcmp(argv[i], "--fullscreen")) fullscreen = 1;
         else if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--width") && i + 1 < argc) width = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--rate") && i + 1 < argc) a->sample_rate = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--home") && i + 1 < argc) home = argv[++i];
         else if (!strcmp(argv[i], "--tour") && i + 1 < argc) tour_dir = argv[++i];
@@ -465,7 +466,9 @@ int main(int argc, char** argv)
         load_settings(a);
     a->audio_buffer = a->audio_buffer ? a->audio_buffer : 256;
 
-    if (!gfx_init(fullscreen, scale)) {
+    if (!width && getenv("RX_WIDTH"))
+        width = atoi(getenv("RX_WIDTH"));
+    if (!gfx_init(fullscreen, scale, width)) {
         SDL_Quit();
         return 1;
     }
