@@ -122,6 +122,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l artifacts
-          gh release create "$GITHUB_REF_NAME" artifacts/* \
-            --title "ReplicantX0X $GITHUB_REF_NAME" \
-            --notes-file RELEASE_NOTES.md
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Tag was re-pushed: refresh the assets of the existing release.
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/* \
+              --title "ReplicantX0X $GITHUB_REF_NAME" \
+              --notes-file RELEASE_NOTES.md
+          fi
